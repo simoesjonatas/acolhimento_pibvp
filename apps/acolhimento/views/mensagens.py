@@ -462,7 +462,8 @@ class DisparoMensagemMassaView(LoginRequiredMixin, MensagensPermissaoMixin, Form
 				pode_livre = True
 				total_janela_aberta += int(janela_aberta)
 			# Convite de questionario: fora da janela vai pelo template (se configurado).
-			pode_convite = pode_livre or bool(convite_template and pessoa.iniciou_interacao)
+			# Fora da janela ou sem opt-in, vai pelo template de convite (se configurado).
+			pode_convite = pode_livre or convite_template
 			audiencia.append({
 				'pessoa': pessoa, 'janela_aberta': janela_aberta, 'pode_livre': pode_livre,
 				'pode_convite': pode_convite,
@@ -632,8 +633,8 @@ class DisparoMensagemMassaView(LoginRequiredMixin, MensagensPermissaoMixin, Form
 		pessoas = list(form.cleaned_data['pessoas'])
 		ignoradas = []
 
-		# Dentro da janela vai como texto livre; fora dela, pelo template de convite
-		# (se configurado). Sem opt-in ou sem template, a pessoa fica de fora.
+		# Dentro da janela vai como texto livre; fora dela ou sem opt-in, pelo template
+		# de convite. Sem o template configurado, essas pessoas ficam de fora.
 		bloqueadas = [pessoa for pessoa in pessoas if not convite_whatsapp.pode_enviar(pessoa)]
 		if bloqueadas:
 			janela_fechada = sum(
@@ -644,7 +645,8 @@ class DisparoMensagemMassaView(LoginRequiredMixin, MensagensPermissaoMixin, Form
 				dica = ' (configure o template "Convite de questionário")' if template_config.usando_meta() else ''
 				ignoradas.append(f'{janela_fechada} com a janela de 24h fechada{dica}')
 			if len(bloqueadas) > janela_fechada:
-				ignoradas.append(f'{len(bloqueadas) - janela_fechada} que ainda nao responderam a nenhuma mensagem')
+				dica = ' (configure o template "Convite de questionário")' if template_config.usando_meta() else ''
+				ignoradas.append(f'{len(bloqueadas) - janela_fechada} que ainda nao responderam a nenhuma mensagem{dica}')
 			pessoas = [pessoa for pessoa in pessoas if convite_whatsapp.pode_enviar(pessoa)]
 
 		if eh_questionario_membresia(questionario):
