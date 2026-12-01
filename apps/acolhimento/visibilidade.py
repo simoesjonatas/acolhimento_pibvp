@@ -16,7 +16,7 @@ from __future__ import annotations
 from django.db.models import Q
 
 from apps.acolhimento.models import PrimeiroContato
-from apps.acolhimento.phone_utils import build_phone_candidates, only_digits
+from apps.acolhimento.phone_utils import chave_telefone, only_digits
 
 PERMISSAO_GABINETE = 'acolhimento.pode_ver_gabinete'
 PERMISSAO_CONVERSAR = 'acolhimento.pode_conversar_pessoas'
@@ -83,13 +83,8 @@ def ids_por_telefone(busca: str) -> list[int]:
     """Pessoas com exatamente esse telefone (aceita com ou sem 55, 9 e formatacao)."""
     if len(only_digits(busca)) < DIGITOS_TELEFONE_COMPLETO:
         return []
-    candidatos = build_phone_candidates(busca)
-    ids = []
-    for pk, telefone in PrimeiroContato.objects.exclude(telefone_whatsapp='').values_list('pk', 'telefone_whatsapp'):
-        digitos = only_digits(telefone)
-        if digitos in candidatos or f'55{digitos}' in candidatos or (digitos.startswith('55') and digitos[2:] in candidatos):
-            ids.append(pk)
-    return ids
+    chave = chave_telefone(busca)
+    return list(PrimeiroContato.objects.filter(telefone_chave=chave).values_list('pk', flat=True))
 
 
 def liberar(request, ids) -> None:

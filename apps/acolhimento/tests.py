@@ -2095,7 +2095,7 @@ class WhatsAppSaudeTests(TestCase):
 	def _pessoa(self):
 		return PrimeiroContato.objects.create(
 			nome='Contato',
-			telefone_whatsapp='21999990000',
+			telefone_whatsapp=f'2199999{PrimeiroContato.objects.count():04d}',
 			como_conheceu=PrimeiroContato.ComoConheceuChoices.OUTRO,
 			o_que_busca=PrimeiroContato.OQueBuscaChoices.PARTICIPAR_DE_ALGO,
 			origem_cadastro=PrimeiroContato.OrigemCadastroChoices.AUTO_CADASTRO,

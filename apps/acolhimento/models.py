@@ -104,6 +104,9 @@ class PrimeiroContato(models.Model):
 
 	nome = models.CharField(max_length=150)
 	telefone_whatsapp = models.CharField(max_length=20, validators=[telefone_whatsapp_validator])
+	# Forma unica do numero (sem mascara, DDI e 9o digito), mantida no save(): e ela
+	# que o banco usa para impedir duas pessoas com o mesmo WhatsApp.
+	telefone_chave = models.CharField(max_length=20, blank=True, default='', editable=False)
 	# Identidade LID do WhatsApp (ex.: '48722243260432@lid'). Desde a migracao para LID,
 	# o WhatsApp rejeita (erro 463) envios enderecados ao telefone de quem ja migrou; e
 	# preciso enviar para o LID. Aprendemos o valor no webhook, via `key.remoteJidAlt`.
@@ -162,9 +165,30 @@ class PrimeiroContato(models.Model):
 		permissions = [
 			('pode_conversar_pessoas', 'Pode ver e enviar mensagens das pessoas'),
 		]
+		constraints = [
+			models.UniqueConstraint(
+				fields=['telefone_chave'],
+				condition=~models.Q(telefone_chave=''),
+				name='pessoa_telefone_unico',
+				violation_error_message='Este número de WhatsApp já está cadastrado.',
+			),
+		]
+		indexes = [
+			models.Index(fields=['status'], name='pessoa_status_idx'),
+			models.Index(fields=['-criado_em'], name='pessoa_criado_idx'),
+		]
 
 	def __str__(self):
 		return f'{self.nome} ({self.get_status_display()})'
+
+	def save(self, *args, **kwargs):
+		from apps.acolhimento.phone_utils import chave_telefone
+
+		self.telefone_chave = chave_telefone(self.telefone_whatsapp)
+		update_fields = kwargs.get('update_fields')
+		if update_fields is not None and 'telefone_whatsapp' in update_fields:
+			kwargs['update_fields'] = {*update_fields, 'telefone_chave'}
+		super().save(*args, **kwargs)
 
 	def get_como_conheceu_display(self):
 		# Substitui o get_FOO_display automatico (o campo nao tem mais `choices`).

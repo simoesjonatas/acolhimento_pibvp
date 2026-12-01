@@ -26,6 +26,7 @@ from apps.acolhimento import atendimento_bot, whatsapp_saude
 from apps.acolhimento.models import InteracaoAcolhimento, MensagemContato, PrimeiroContato
 from apps.acolhimento.phone_utils import (
     build_auto_nome_from_phone,
+    criar_ou_obter_pelo_telefone,
     find_pessoa_by_phone,
     phone_for_cadastro,
 )
@@ -204,8 +205,10 @@ class EvolutionWebhookView(View):
             # criar aqui geraria uma pessoa fantasma com o LID no lugar do telefone.
             logger.warning('Webhook Evolution: mensagem LID sem telefone e sem pessoa conhecida.')
             return JsonResponse({'detail': 'remetente nao identificado (LID sem telefone).'}, status=200)
+        criada = False
         if not pessoa:
-            pessoa = PrimeiroContato.objects.create(
+            pessoa, criada = criar_ou_obter_pelo_telefone(
+                numero,
                 nome=push_name or build_auto_nome_from_phone(numero),
                 telefone_whatsapp=phone_for_cadastro(numero),
                 whatsapp_lid=lid,
@@ -217,6 +220,7 @@ class EvolutionWebhookView(View):
                 status=PrimeiroContato.StatusAcolhimento.PRIMEIRO_CONTATO,
                 observacoes='Pre-cadastro criado automaticamente via webhook do WhatsApp.',
             )
+        if criada:
             InteracaoAcolhimento.objects.create(
                 pessoa=pessoa,
                 tipo=InteracaoAcolhimento.TipoInteracao.RESPOSTA_RECEBIDA,

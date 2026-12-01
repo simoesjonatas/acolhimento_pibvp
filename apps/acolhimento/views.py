@@ -14,7 +14,7 @@ from django.http import JsonResponse
 from django.http import HttpResponse
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.mixins import UserPassesTestMixin
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, F, Max, OuterRef, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -1042,6 +1042,18 @@ class DisparoMensagemMassaView(LoginRequiredMixin, MensagensPermissaoMixin, Form
 		return resposta
 
 
+def _salvar_sem_telefone_repetido(view, form):
+	"""CreateView.form_valid protegido: dois envios do mesmo formulario (clique duplo)
+	disputavam o mesmo numero; o banco recusa o segundo e o formulario mostra o erro."""
+	try:
+		with transaction.atomic():
+			return CreateView.form_valid(view, form)
+	except IntegrityError:
+		form.instance.pk = None
+		form.add_error('telefone_whatsapp', 'Este número de WhatsApp já está cadastrado.')
+		return None
+
+
 class PrimeiroContatoCreateView(LoginRequiredMixin, CreateView):
 	template_name = 'pessoa_form.html'
 	form_class = PrimeiroContatoForm
@@ -1056,7 +1068,9 @@ class PrimeiroContatoCreateView(LoginRequiredMixin, CreateView):
 		atende = rodizio.atende_mensagens(self.request.user)
 		if not form.instance.responsavel_atual_id and atende:
 			form.instance.responsavel_atual = self.request.user
-		response = super().form_valid(form)
+		response = _salvar_sem_telefone_repetido(self, form)
+		if response is None:
+			return self.form_invalid(form)
 		textos = ['Pessoa cadastrada com sucesso.']
 		if not atende:
 			textos.append('Ela fica sem responsável até falar com o atendimento e pedir alguém da equipe.')
@@ -1078,7 +1092,9 @@ class AutoCadastroCreateView(CreateView):
 	def form_valid(self, form):
 		form.instance.origem_cadastro = PrimeiroContato.OrigemCadastroChoices.AUTO_CADASTRO
 		form.instance.criado_por = None
-		response = super().form_valid(form)
+		response = _salvar_sem_telefone_repetido(self, form)
+		if response is None:
+			return self.form_invalid(form)
 		# Sem rodizio aqui: a pessoa so ganha responsavel quando interagir e pedir alguem.
 		boas_vindas.ao_cadastrar(self.object)
 		return response
