@@ -29,7 +29,14 @@ acolhimento_pibvp/
     acolhimento/
       models.py
       forms.py
-      views.py
+      views/            # uma tela por assunto; __init__.py reexporta tudo
+        comum.py        # permissoes, mixins e helpers compartilhados
+        pessoas.py      # lista, cadastro, ficha, status, edicao, exportacao
+        mensagens.py    # fila, processamento, disparo em massa, conversa
+        questionarios.py
+        gabinete.py     # registro na ficha e agenda da semana
+        equipe.py       # painel do lider e conversas da IA
+        configuracoes.py  # mensagens do WhatsApp (templates)
       urls.py
       admin.py
       migrations/
@@ -107,7 +114,7 @@ python manage.py migrate
 
 ### 3. Novo filtro na listagem de pessoas
 
-- ajustar `PrimeiroContatoQuerysetMixin` em `apps/acolhimento/views.py`
+- ajustar `PrimeiroContatoQuerysetMixin` em `apps/acolhimento/views/pessoas.py`
 - atualizar formulario de filtro em `templates/pessoas.html`
 
 ### 4. Novo card na dashboard
