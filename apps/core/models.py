@@ -108,6 +108,8 @@ class PerfilUsuario(models.Model):
 	recebe_novos_contatos = models.BooleanField('recebe novos contatos (rodizio)', default=False)
 	# Vez no rodizio: recebe primeiro quem esta ha mais tempo sem receber ninguem.
 	ultima_atribuicao_em = models.DateTimeField('ultima pessoa recebida em', null=True, blank=True)
+	# Alertas do sistema (backup que falhou, fila parada, Meta recusando envios) no WhatsApp.
+	recebe_alertas_sistema = models.BooleanField('recebe alertas do sistema', default=False)
 	atualizado_em = models.DateTimeField('atualizado em', auto_now=True)
 
 	class Meta:

@@ -46,6 +46,13 @@ _FALLBACK = {
         'meta_idioma': 'META_TEMPLATE_RESPONSAVEL_IDIOMA',
         'meta_variables': '',
     },
+    # Alerta ao administrador (backup, fila, Meta): so Meta (template) e texto livre.
+    TemplateWhatsapp.Tipo.ALERTA_SISTEMA: {
+        'texto_evolution': '',
+        'meta_nome': 'META_TEMPLATE_ALERTA_NOME',
+        'meta_idioma': 'META_TEMPLATE_ALERTA_IDIOMA',
+        'meta_variables': '',
+    },
     # Link de questionario fora da janela de 24h: so Meta (template) e texto livre.
     TemplateWhatsapp.Tipo.CONVITE_QUESTIONARIO: {
         'texto_evolution': '',

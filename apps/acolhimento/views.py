@@ -28,7 +28,7 @@ from django.views.generic import CreateView, DeleteView, DetailView, FormView, L
 
 from apps.acolhimento import visibilidade
 from apps.acolhimento.visibilidade import eh_lideranca, filtrar_por_pessoa, pessoas_visiveis, ve_toda_base
-from apps.acolhimento import atencao, boas_vindas, conversas_ia, convite_whatsapp, fila_auto, gabinete_avisos, meta_service, numero_whatsapp, painel_equipe, rodizio, template_config, templates_tela
+from apps.acolhimento import alertas, atencao, boas_vindas, conversas_ia, convite_whatsapp, fila_auto, gabinete_avisos, meta_service, numero_whatsapp, painel_equipe, rodizio, template_config, templates_tela
 from apps.acolhimento.aguardando_resposta import (
 	DIAS_PESSOA_NOVA,
 	DIAS_RESPONDIDAS,
@@ -1815,6 +1815,16 @@ class ConfiguracaoTemplatesView(LoginRequiredMixin, SuperAdminPermissaoMixin, Fo
 				or convite_whatsapp.VARIAVEIS_PADRAO,
 				ensure_ascii=False,
 			),
+			'alerta_texto': (
+				template_config.texto_evolution_para(TemplateWhatsapp.Tipo.ALERTA_SISTEMA) or alertas.TEXTO_PADRAO
+			),
+			'alerta_meta_nome': template_config.meta_nome_para(TemplateWhatsapp.Tipo.ALERTA_SISTEMA),
+			'alerta_meta_idioma': template_config.meta_idioma_para(TemplateWhatsapp.Tipo.ALERTA_SISTEMA),
+			'alerta_variables': json.dumps(
+				template_config.variaveis_dict_para(TemplateWhatsapp.Tipo.ALERTA_SISTEMA)
+				or alertas.VARIAVEIS_PADRAO,
+				ensure_ascii=False,
+			),
 		}
 
 	@staticmethod
@@ -1910,6 +1920,12 @@ class ConfiguracaoTemplatesView(LoginRequiredMixin, SuperAdminPermissaoMixin, Fo
 				'texto_evolution': dados['quest_texto'],
 				'meta_nome': dados['quest_meta_nome'],
 				'meta_idioma': dados['quest_meta_idioma'],
+			},
+			TemplateWhatsapp.Tipo.ALERTA_SISTEMA: {
+				'content_variables': dados['alerta_variables'],
+				'texto_evolution': dados['alerta_texto'],
+				'meta_nome': dados['alerta_meta_nome'],
+				'meta_idioma': dados['alerta_meta_idioma'],
 			},
 		}
 		for tipo, defaults in valores.items():

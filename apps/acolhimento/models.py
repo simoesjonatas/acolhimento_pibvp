@@ -837,6 +837,7 @@ class TemplateWhatsapp(models.Model):
 		GABINETE_PASTOR = 'gabinete_agendado_pastor', 'Gabinete agendado (aviso ao pastor)'
 		RESPONSAVEL_ATRIBUIDO = 'responsavel_atribuido', 'Nova pessoa no rodizio (aviso ao responsavel)'
 		CONVITE_QUESTIONARIO = 'convite_questionario', 'Convite de questionario'
+		ALERTA_SISTEMA = 'alerta_sistema', 'Alerta do sistema (aviso ao administrador)'
 
 	tipo = models.CharField(max_length=40, choices=Tipo.choices, unique=True)
 	content_sid = models.CharField('Content Template SID', max_length=64, blank=True)
@@ -1070,3 +1071,24 @@ class TabelaPrecoWhatsapp(models.Model):
 			valor and valor > 0
 			for valor in (self.preco_marketing, self.preco_utility, self.preco_authentication, self.preco_service)
 		)
+
+
+class AlertaSistema(models.Model):
+	"""Alerta mandado no WhatsApp de quem marcou "Recebe alertas do sistema".
+
+	Guarda cada alerta para nao repetir o mesmo aviso (mesma `chave`) a cada rodada do
+	cron e para ter o historico do que aconteceu.
+	"""
+
+	chave = models.CharField(max_length=60, db_index=True)
+	mensagem = models.TextField()
+	resultado = models.TextField(blank=True)
+	criado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+
+	class Meta:
+		ordering = ['-criado_em']
+		verbose_name = 'Alerta do sistema'
+		verbose_name_plural = 'Alertas do sistema'
+
+	def __str__(self):
+		return f'{self.chave}: {self.mensagem[:60]}'

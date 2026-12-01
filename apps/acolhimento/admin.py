@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from apps.acolhimento.fila_processor import ritmo_anti_bloqueio_ativo
 from apps.acolhimento.forms import PrimeiroContatoAdminForm
-from apps.acolhimento.models import CampanhaComunicacao, ConfiguracaoProcessamentoFila, ExecucaoProcessamentoFila, InteracaoAcolhimento, MensagemContato, PrimeiroContato, RegistroGabinete, TemplateWhatsapp
+from apps.acolhimento.models import AlertaSistema, CampanhaComunicacao, ConfiguracaoProcessamentoFila, ExecucaoProcessamentoFila, InteracaoAcolhimento, MensagemContato, PrimeiroContato, RegistroGabinete, TemplateWhatsapp
 
 
 @admin.register(PrimeiroContato)
@@ -134,3 +134,11 @@ class ConfiguracaoProcessamentoFilaAdmin(admin.ModelAdmin):
 
 	def get_fieldsets(self, request, obj=None):
 		return self.fieldsets if ritmo_anti_bloqueio_ativo() else self.fieldsets_meta
+
+
+@admin.register(AlertaSistema)
+class AlertaSistemaAdmin(admin.ModelAdmin):
+	list_display = ('criado_em', 'chave', 'mensagem', 'resultado')
+	list_filter = ('chave',)
+	search_fields = ('mensagem', 'resultado')
+	readonly_fields = ('chave', 'mensagem', 'resultado', 'criado_em')

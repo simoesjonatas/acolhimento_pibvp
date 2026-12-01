@@ -1778,9 +1778,8 @@ class ConfiguracaoTemplatesTests(TestCase):
 			'continuar_texto_evolution': 'Continuar {nome}',
 		})
 		self.assertEqual(resp.status_code, 302)
-		# Primeiro contato, continuar, os dois avisos do gabinete, o aviso do rodizio e o
-		# convite de questionario.
-		self.assertEqual(TemplateWhatsapp.objects.count(), 6)
+		# Um registro por tipo de template (TemplateWhatsapp.Tipo).
+		self.assertEqual(TemplateWhatsapp.objects.count(), len(TemplateWhatsapp.Tipo.choices))
 		self.assertEqual(template_config.opt_in_meta_nome(), 'boas_vindas_novo')
 		self.assertEqual(template_config.continuar_meta_nome(), 'continuar_novo')
 		self.assertEqual(template_config.opt_in_variables(), '{"2": "abc"}')

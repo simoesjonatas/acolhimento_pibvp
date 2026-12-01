@@ -22,6 +22,7 @@ ABAS = [
     ('gabinete', 'Gabinete', 'Gabinete'),
     ('rodizio', 'Rodízio', 'Rodízio'),
     ('questionarios', 'Questionários', 'Questionários'),
+    ('alertas', 'Alertas do sistema', 'Alertas'),
 ]
 ABAS_VALIDAS = [slug for slug, _, _ in ABAS]
 
@@ -34,6 +35,7 @@ EXEMPLOS = {
     'pastor': 'Pr. João',
     'voluntario': 'Ana',
     'questionario': 'Matrícula para Classe de Novos Membros',
+    'mensagem': 'O backup diário do banco falhou.',
 }
 
 CARTOES = [
@@ -85,6 +87,14 @@ CARTOES = [
         'marcadores': ['nome', 'questionario', 'link'], 'nome_vai_na_1': False,
         'exemplo_nome': 'convite_questionario',
     },
+    {
+        'slug': 'alerta', 'tipo': Tipo.ALERTA_SISTEMA, 'aba': 'alertas',
+        'titulo': 'Alerta do sistema — aviso ao administrador',
+        'descricao': 'Vai para quem marcou "Recebe alertas do sistema" no cadastro de usuários: backup que falhou, fila parada, Meta recusando mensagens. Sem template, só chega se a pessoa escreveu para o número nas últimas 24h.',
+        'texto_rotulo': 'Mensagem (texto livre)', 'texto_so_evolution': False,
+        'marcadores': ['mensagem', 'link'], 'nome_vai_na_1': False,
+        'exemplo_nome': 'alerta_sistema',
+    },
 ]
 
 # Campo de texto de cada cartao no formulario.
@@ -95,6 +105,7 @@ _CAMPO_TEXTO = {
     'gab_pastor': 'gab_pastor_texto',
     'resp': 'resp_texto',
     'quest': 'quest_texto',
+    'alerta': 'alerta_texto',
 }
 
 
@@ -170,9 +181,10 @@ def _aplicar(texto: str, marcadores: dict[str, str]) -> str:
 
 
 def _variaveis_padrao(tipo) -> dict:
-    from apps.acolhimento import convite_whatsapp, gabinete_avisos, rodizio
+    from apps.acolhimento import alertas, convite_whatsapp, gabinete_avisos, rodizio
 
     return {
+        Tipo.ALERTA_SISTEMA: alertas.VARIAVEIS_PADRAO,
         Tipo.CONVITE_QUESTIONARIO: convite_whatsapp.VARIAVEIS_PADRAO,
         Tipo.GABINETE_PESSOA: gabinete_avisos.VARIAVEIS_PESSOA_PADRAO,
         Tipo.GABINETE_PASTOR: gabinete_avisos.VARIAVEIS_PASTOR_PADRAO,

@@ -104,6 +104,7 @@ class UsuarioPermissoesFormMixin:
         )
         pastor_field = forms.BooleanField(label='Pastor', required=False)
         rodizio_field = forms.BooleanField(label='Recebe novos contatos (rodizio)', required=False)
+        alertas_field = forms.BooleanField(label='Recebe alertas do sistema', required=False)
         fields = self.fields.__class__()
         for field_name, field in self.fields.items():
             fields[field_name] = field
@@ -111,6 +112,7 @@ class UsuarioPermissoesFormMixin:
                 fields['pode_conversar_pessoas'] = permission_field
                 fields['perfil_pastor'] = pastor_field
                 fields['recebe_novos_contatos'] = rodizio_field
+                fields['recebe_alertas_sistema'] = alertas_field
         self.fields = fields
 
         instance = getattr(self, 'instance', None)
@@ -118,6 +120,9 @@ class UsuarioPermissoesFormMixin:
             self.fields['pode_conversar_pessoas'].initial = instance.has_perm(PERMISSAO_CONVERSAR_PESSOAS)
             self.fields['perfil_pastor'].initial = eh_pastor(instance)
             self.fields['recebe_novos_contatos'].initial = recebe_novos_contatos(instance)
+            self.fields['recebe_alertas_sistema'].initial = PerfilUsuario.objects.filter(
+                usuario=instance, recebe_alertas_sistema=True,
+            ).exists()
 
     def clean(self):
         cleaned_data = super().clean()
@@ -131,11 +136,25 @@ class UsuarioPermissoesFormMixin:
                 'recebe_novos_contatos',
                 'Para entrar no rodizio, marque tambem "Mensagens das pessoas": quem recebe precisa conversar com a pessoa.',
             )
+        if cleaned_data.get('recebe_alertas_sistema'):
+            if not (cleaned_data.get('is_staff') or getattr(self.instance, 'is_superuser', False)):
+                self.add_error(
+                    'recebe_alertas_sistema',
+                    'Os alertas do sistema sao so para quem tem "Acesso administrativo".',
+                )
+            elif 'telefone' in self.fields and not (cleaned_data.get('telefone') or '').strip():
+                self.add_error(
+                    'recebe_alertas_sistema',
+                    'Para receber os alertas no WhatsApp, preencha o telefone do usuario.',
+                )
         return cleaned_data
 
     def salvar_rodizio(self, user):
         PerfilUsuario.objects.update_or_create(
-            usuario=user, defaults={'recebe_novos_contatos': bool(self.cleaned_data.get('recebe_novos_contatos'))},
+            usuario=user, defaults={
+                'recebe_novos_contatos': bool(self.cleaned_data.get('recebe_novos_contatos')),
+                'recebe_alertas_sistema': bool(self.cleaned_data.get('recebe_alertas_sistema')),
+            },
         )
 
     def salvar_permissao_conversas(self, user):
