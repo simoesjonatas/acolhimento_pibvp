@@ -72,6 +72,14 @@ CARTOES = [
         'exemplo_nome': 'gabinete_agendado_pastor',
     },
     {
+        'slug': 'gab_lembrete', 'tipo': Tipo.GABINETE_LEMBRETE, 'aba': 'gabinete',
+        'titulo': 'Gabinete — lembrete na véspera (para a pessoa)',
+        'descricao': 'Vai sozinho quando faltam 24h para o horário (quem agendou com menos antecedência não recebe). Com a janela de 24h aberta sai o texto livre; fechada, só pelo template.',
+        'texto_rotulo': 'Mensagem (texto livre)', 'texto_so_evolution': False,
+        'marcadores': ['nome', 'data', 'hora', 'pastor'], 'nome_vai_na_1': False,
+        'exemplo_nome': 'gabinete_lembrete',
+    },
+    {
         'slug': 'resp', 'tipo': Tipo.RESPONSAVEL_ATRIBUIDO, 'aba': 'rodizio',
         'titulo': 'Rodízio — aviso ao responsável',
         'descricao': 'Vai para o telefone do perfil de quem recebeu a pessoa pelo rodízio. Sem template, só chega se o voluntário escreveu para o número nas últimas 24h.',
@@ -103,6 +111,7 @@ _CAMPO_TEXTO = {
     'continuar': 'continuar_texto_evolution',
     'gab_pessoa': 'gab_pessoa_texto',
     'gab_pastor': 'gab_pastor_texto',
+    'gab_lembrete': 'gab_lembrete_texto',
     'resp': 'resp_texto',
     'quest': 'quest_texto',
     'alerta': 'alerta_texto',
@@ -188,6 +197,7 @@ def _variaveis_padrao(tipo) -> dict:
         Tipo.CONVITE_QUESTIONARIO: convite_whatsapp.VARIAVEIS_PADRAO,
         Tipo.GABINETE_PESSOA: gabinete_avisos.VARIAVEIS_PESSOA_PADRAO,
         Tipo.GABINETE_PASTOR: gabinete_avisos.VARIAVEIS_PASTOR_PADRAO,
+        Tipo.GABINETE_LEMBRETE: gabinete_avisos.VARIAVEIS_LEMBRETE_PADRAO,
         Tipo.RESPONSAVEL_ATRIBUIDO: rodizio.VARIAVEIS_AVISO_PADRAO,
     }.get(tipo, {})
 

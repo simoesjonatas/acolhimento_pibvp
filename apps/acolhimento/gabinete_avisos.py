@@ -1,4 +1,4 @@
-"""Avisos automaticos quando um gabinete e AGENDADO.
+"""Avisos automaticos do gabinete: no AGENDAMENTO e o lembrete na vespera.
 
 - Pessoa: confirmacao na propria conversa (vai pela fila, como qualquer saida). Com a
   janela de 24h aberta sai como texto livre; fechada, so pelo template aprovado na Meta
@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import logging
 import threading
+from datetime import datetime, timedelta
 
 from django.db import close_old_connections, transaction
+from django.utils import timezone
 
 from apps.acolhimento import evolution_service, meta_service, template_config
 from apps.acolhimento.models import MensagemContato, RegistroGabinete, TemplateWhatsapp
@@ -23,18 +25,35 @@ from apps.acolhimento.whatsapp_rules import pode_enviar_livre
 
 logger = logging.getLogger(__name__)
 
+Tipo = TemplateWhatsapp.Tipo
+
 TEXTO_PESSOA_PADRAO = (
     'Olá, {nome}! Seu horário com {pastor} está confirmado para {data} às {hora}. '
     'Se precisar remarcar, é só responder por aqui.'
 )
 TEXTO_PASTOR_PADRAO = 'Gabinete agendado: {pessoa} em {data} às {hora}.'
+TEXTO_LEMBRETE_PADRAO = (
+    'Olá, {nome}! Passando para lembrar do seu horário com {pastor} amanhã, {data}, às {hora}. '
+    'Se precisar remarcar, é só responder por aqui.'
+)
 
 # Variaveis padrao dos templates aprovados ({{1}}, {{2}}...). Podem ser trocadas na
 # tela de templates (JSON), usando os mesmos marcadores do texto.
 VARIAVEIS_PESSOA_PADRAO = {'1': '{nome}', '2': '{data}', '3': '{hora}', '4': '{pastor}'}
 VARIAVEIS_PASTOR_PADRAO = {'1': '{pastor}', '2': '{pessoa}', '3': '{data}', '4': '{hora}'}
+VARIAVEIS_LEMBRETE_PADRAO = {'1': '{nome}', '2': '{pastor}', '3': '{data}', '4': '{hora}'}
 
-Tipo = TemplateWhatsapp.Tipo
+_TEXTOS_PADRAO = {
+    Tipo.GABINETE_PESSOA: TEXTO_PESSOA_PADRAO,
+    Tipo.GABINETE_PASTOR: TEXTO_PASTOR_PADRAO,
+    Tipo.GABINETE_LEMBRETE: TEXTO_LEMBRETE_PADRAO,
+}
+_VARIAVEIS_PADRAO = {
+    Tipo.GABINETE_PESSOA: VARIAVEIS_PESSOA_PADRAO,
+    Tipo.GABINETE_PASTOR: VARIAVEIS_PASTOR_PADRAO,
+    Tipo.GABINETE_LEMBRETE: VARIAVEIS_LEMBRETE_PADRAO,
+}
+
 
 
 def _nome_usuario(usuario) -> str:
@@ -61,13 +80,11 @@ def _aplicar(texto: str, marcadores: dict[str, str]) -> str:
 
 
 def texto_para(tipo) -> str:
-    padrao = TEXTO_PESSOA_PADRAO if tipo == Tipo.GABINETE_PESSOA else TEXTO_PASTOR_PADRAO
-    return template_config.texto_evolution_para(tipo) or padrao
+    return template_config.texto_evolution_para(tipo) or _TEXTOS_PADRAO[tipo]
 
 
 def parametros_para(tipo, marcadores: dict[str, str]) -> dict[str, str]:
-    padrao = VARIAVEIS_PESSOA_PADRAO if tipo == Tipo.GABINETE_PESSOA else VARIAVEIS_PASTOR_PADRAO
-    variaveis = template_config.variaveis_dict_para(tipo) or padrao
+    variaveis = template_config.variaveis_dict_para(tipo) or _VARIAVEIS_PADRAO[tipo]
     return {str(chave): _aplicar(str(valor), marcadores) for chave, valor in variaveis.items()}
 
 
@@ -195,3 +212,88 @@ def avisar_agendamento(registro: RegistroGabinete, usuario=None) -> None:
         aviso_pessoa=registro.aviso_pessoa,
         aviso_pastor=registro.aviso_pastor,
     )
+
+
+# ---------------------------------------------------------------------------
+# Lembrete na vespera (cron `lembrar_gabinetes`, de hora em hora)
+# ---------------------------------------------------------------------------
+# Manda quando faltam ate 24h para o horario. Quem agendou com menos antecedencia
+# ja recebeu a confirmacao ha pouco: nao precisa de lembrete.
+ANTECEDENCIA_LEMBRETE = timedelta(hours=24)
+
+
+def inicio_do_gabinete(registro: RegistroGabinete):
+    return timezone.make_aware(datetime.combine(registro.data, registro.hora))
+
+
+def _gabinete_ainda_vale(registro: RegistroGabinete) -> bool:
+    """E o agendamento mais recente da pessoa e nenhum gabinete foi realizado depois dele."""
+    outros = RegistroGabinete.objects.filter(pessoa_id=registro.pessoa_id, criado_em__gt=registro.criado_em)
+    return not outros.exists()
+
+
+def lembretes_pendentes(agora=None):
+    """Gabinetes agendados que comecam nas proximas 24h e ainda nao tiveram lembrete."""
+    agora = agora or timezone.now()
+    ate = agora + ANTECEDENCIA_LEMBRETE
+    candidatos = RegistroGabinete.objects.filter(
+        tipo=RegistroGabinete.Tipo.AGENDADO,
+        lembrete_em__isnull=True,
+        data__gte=timezone.localdate(agora),
+        data__lte=timezone.localtime(ate).date(),
+    ).select_related('pessoa', 'pastor')
+    return [r for r in candidatos if agora < inicio_do_gabinete(r) <= ate]
+
+
+def enfileirar_lembrete(registro: RegistroGabinete, agora=None) -> str:
+    """Enfileira o lembrete para a pessoa e grava o resultado. Nunca levanta excecao."""
+    agora = agora or timezone.now()
+    try:
+        resultado = _lembrete(registro, agora)
+    except Exception:  # noqa: BLE001
+        logger.exception('Gabinete %s: falha ao enfileirar o lembrete.', registro.pk)
+        resultado = 'Falha ao enfileirar o lembrete.'
+    RegistroGabinete.objects.filter(pk=registro.pk).update(lembrete_em=agora, lembrete_resultado=resultado[:255])
+    return resultado
+
+
+def _lembrete(registro: RegistroGabinete, agora) -> str:
+    pessoa = registro.pessoa
+    if not _gabinete_ainda_vale(registro):
+        return 'Lembrete não enviado: há um registro de gabinete mais novo para a pessoa.'
+    if registro.criado_em > inicio_do_gabinete(registro) - ANTECEDENCIA_LEMBRETE:
+        return 'Lembrete não enviado: agendado com menos de 24h, a confirmação já serviu de lembrete.'
+    if not (pessoa.telefone_whatsapp or '').strip():
+        return 'Lembrete não enviado: pessoa sem WhatsApp cadastrado.'
+
+    marcadores = _marcadores(registro)
+    texto = _aplicar(texto_para(Tipo.GABINETE_LEMBRETE), marcadores)
+    metadata = {'origem': 'gabinete_lembrete', 'gabinete_id': registro.pk}
+    resultado = 'Lembrete enfileirado para a pessoa.'
+    if template_config.usando_meta() and not pode_enviar_livre(pessoa):
+        if not template_config.meta_nome_para(Tipo.GABINETE_LEMBRETE):
+            return (
+                'Lembrete não enviado: a pessoa está fora da janela de 24h e o template '
+                '"Lembrete do gabinete" não está configurado.'
+            )
+        metadata['tipo_template'] = Tipo.GABINETE_LEMBRETE
+        metadata['meta_template'] = _template_meta(Tipo.GABINETE_LEMBRETE, marcadores)
+        texto = template_config.conteudo_template(metadata['meta_template'], texto)
+        resultado = 'Lembrete enfileirado para a pessoa (template da Meta).'
+
+    MensagemContato.objects.create(
+        pessoa=pessoa,
+        canal=MensagemContato.CanalChoices.WHATSAPP,
+        direcao=MensagemContato.DirecaoChoices.SAIDA,
+        status_fila=MensagemContato.StatusFilaChoices.PENDENTE,
+        prioridade=3,
+        conteudo=texto,
+        metadata_envio=metadata,
+    )
+    return resultado
+
+
+def lembrar_gabinetes(agora=None) -> list[tuple[RegistroGabinete, str]]:
+    """Trata todos os lembretes pendentes. Devolve [(registro, resultado)]."""
+    agora = agora or timezone.now()
+    return [(registro, enfileirar_lembrete(registro, agora)) for registro in lembretes_pendentes(agora)]

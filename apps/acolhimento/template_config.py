@@ -39,6 +39,13 @@ _FALLBACK = {
         'meta_idioma': 'META_TEMPLATE_GABINETE_PASTOR_IDIOMA',
         'meta_variables': '',
     },
+    # Lembrete do gabinete na vespera, para a pessoa: so Meta (template) e texto livre.
+    TemplateWhatsapp.Tipo.GABINETE_LEMBRETE: {
+        'texto_evolution': '',
+        'meta_nome': 'META_TEMPLATE_GABINETE_LEMBRETE_NOME',
+        'meta_idioma': 'META_TEMPLATE_GABINETE_LEMBRETE_IDIOMA',
+        'meta_variables': '',
+    },
     # Aviso ao voluntario que recebeu uma pessoa pelo rodizio: so Meta e texto livre.
     TemplateWhatsapp.Tipo.RESPONSAVEL_ATRIBUIDO: {
         'texto_evolution': '',

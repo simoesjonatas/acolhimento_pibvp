@@ -3,7 +3,7 @@ import json
 import logging
 import re
 import threading
-from datetime import timedelta
+from datetime import date, timedelta
 from urllib.parse import quote
 
 from django.conf import settings
@@ -28,7 +28,7 @@ from django.views.generic import CreateView, DeleteView, DetailView, FormView, L
 
 from apps.acolhimento import visibilidade
 from apps.acolhimento.visibilidade import eh_lideranca, filtrar_por_pessoa, pessoas_visiveis, ve_toda_base
-from apps.acolhimento import alertas, atencao, boas_vindas, conversas_ia, convite_whatsapp, fila_auto, gabinete_avisos, meta_service, numero_whatsapp, painel_equipe, rodizio, template_config, templates_tela
+from apps.acolhimento import alertas, atencao, boas_vindas, gabinete_agenda, conversas_ia, convite_whatsapp, fila_auto, gabinete_avisos, meta_service, numero_whatsapp, painel_equipe, rodizio, template_config, templates_tela
 from apps.acolhimento.aguardando_resposta import (
 	DIAS_PESSOA_NOVA,
 	DIAS_RESPONDIDAS,
@@ -1796,6 +1796,7 @@ class ConfiguracaoTemplatesView(LoginRequiredMixin, SuperAdminPermissaoMixin, Fo
 			'continuar_meta_idioma': template_config.continuar_meta_idioma(),
 			**self._initial_gabinete('gab_pessoa', TemplateWhatsapp.Tipo.GABINETE_PESSOA, gabinete_avisos.VARIAVEIS_PESSOA_PADRAO),
 			**self._initial_gabinete('gab_pastor', TemplateWhatsapp.Tipo.GABINETE_PASTOR, gabinete_avisos.VARIAVEIS_PASTOR_PADRAO),
+			**self._initial_gabinete('gab_lembrete', TemplateWhatsapp.Tipo.GABINETE_LEMBRETE, gabinete_avisos.VARIAVEIS_LEMBRETE_PADRAO),
 			'resp_texto': rodizio.texto_aviso(),
 			'resp_meta_nome': template_config.meta_nome_para(TemplateWhatsapp.Tipo.RESPONSAVEL_ATRIBUIDO),
 			'resp_meta_idioma': template_config.meta_idioma_para(TemplateWhatsapp.Tipo.RESPONSAVEL_ATRIBUIDO),
@@ -1909,6 +1910,12 @@ class ConfiguracaoTemplatesView(LoginRequiredMixin, SuperAdminPermissaoMixin, Fo
 				'meta_nome': dados['gab_pastor_meta_nome'],
 				'meta_idioma': dados['gab_pastor_meta_idioma'],
 			},
+			TemplateWhatsapp.Tipo.GABINETE_LEMBRETE: {
+				'content_variables': dados['gab_lembrete_variables'],
+				'texto_evolution': dados['gab_lembrete_texto'],
+				'meta_nome': dados['gab_lembrete_meta_nome'],
+				'meta_idioma': dados['gab_lembrete_meta_idioma'],
+			},
 			TemplateWhatsapp.Tipo.RESPONSAVEL_ATRIBUIDO: {
 				'content_variables': dados['resp_variables'],
 				'texto_evolution': dados['resp_texto'],
@@ -1942,6 +1949,31 @@ class ConfiguracaoTemplatesView(LoginRequiredMixin, SuperAdminPermissaoMixin, Fo
 	def form_invalid(self, form):
 		messages.error(self.request, 'Nao foi possivel salvar. Verifique os campos destacados.')
 		return super().form_invalid(form)
+
+
+class GabineteAgendaView(LoginRequiredMixin, GabinetePermissaoMixin, TemplateView):
+	"""Agenda da semana do gabinete: por dia e horario, com a situacao de cada agendamento."""
+
+	template_name = 'gabinete_agenda.html'
+
+	def get_context_data(self, **kwargs):
+		from apps.core.forms import eh_pastor
+
+		context = super().get_context_data(**kwargs)
+		user = self.request.user
+		try:
+			referencia = date.fromisoformat((self.request.GET.get('semana') or '').strip())
+		except ValueError:
+			referencia = None
+		# Pastor ve primeiro os proprios gabinetes; quem administra ve todos.
+		padrao = 'meus' if eh_pastor(user) and not (user.is_staff or user.is_superuser) else 'todos'
+		quem = (self.request.GET.get('quem') or padrao).strip()
+		quem = quem if quem in ('meus', 'todos') else padrao
+		context['agenda'] = gabinete_agenda.semana(
+			user, referencia, so_do_pastor=user if quem == 'meus' else None,
+		)
+		context['quem'] = quem
+		return context
 
 
 class PainelEquipeView(LoginRequiredMixin, UserPassesTestMixin, TemplateView):

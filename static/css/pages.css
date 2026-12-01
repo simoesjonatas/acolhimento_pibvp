@@ -5940,3 +5940,102 @@ a.kpi-card:hover {
 .aviso-numero-texto span {
     color: #991b1b;
 }
+
+/* Agenda da semana do gabinete */
+.agenda-semana-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 16px;
+}
+
+.agenda-dias {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 12px;
+}
+
+.agenda-dia {
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface-soft);
+}
+
+.agenda-dia.is-hoje {
+    border-color: var(--primary);
+    box-shadow: inset 0 3px 0 var(--primary);
+}
+
+.agenda-dia.is-vazio {
+    opacity: 0.7;
+}
+
+.agenda-dia header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+}
+
+.agenda-dia header span,
+.agenda-dia > p {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.agenda-dia > p {
+    margin: 0;
+}
+
+.agenda-dia ul {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.agenda-item {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: #ffffff;
+    border-left: 3px solid var(--primary);
+}
+
+.agenda-item small {
+    display: block;
+    color: var(--muted);
+}
+
+.agenda-item a {
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.agenda-hora {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.agenda-item.agenda-realizado {
+    border-left-color: #16a34a;
+}
+
+.agenda-item.agenda-remarcado {
+    border-left-color: var(--line);
+    opacity: 0.6;
+}
+
+.agenda-item.agenda-remarcado a {
+    text-decoration: line-through;
+}
+
+.agenda-lembrete {
+    margin-top: 2px;
+    font-size: 0.78rem;
+}

@@ -9,5 +9,8 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # WhatsApp de quem marcou "Recebe alertas do sistema" (o mesmo alerta so se repete apos 6h).
 */10 * * * * docker exec pibvp-acolhimento-web python manage.py verificar_saude >> /var/log/acolhimento/saude.log 2>&1
 
+# Lembrete do gabinete na vespera (de hora em hora, aos 5 minutos).
+5 * * * * docker exec pibvp-acolhimento-web python manage.py lembrar_gabinetes >> /var/log/acolhimento/gabinete.log 2>&1
+
 # Backup diario do banco as 03:00 de Brasilia (06:00 UTC), guarda 14 dias.
 0 6 * * * /root/projetos/acolhimento_pibvp/deploy/backup_banco.sh >> /var/log/acolhimento/backup.log 2>&1

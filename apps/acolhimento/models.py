@@ -484,6 +484,9 @@ class RegistroGabinete(models.Model):
 	# Resultado dos avisos automaticos do agendamento (texto curto para a tela).
 	aviso_pessoa = models.CharField(max_length=255, blank=True)
 	aviso_pastor = models.CharField(max_length=255, blank=True)
+	# Lembrete para a pessoa na vespera (cron `lembrar_gabinetes`): quando foi tratado e o que aconteceu.
+	lembrete_em = models.DateTimeField(null=True, blank=True)
+	lembrete_resultado = models.CharField(max_length=255, blank=True)
 
 	class Meta:
 		ordering = ['-data', '-hora', '-criado_em']
@@ -835,6 +838,7 @@ class TemplateWhatsapp(models.Model):
 		CONTINUAR = 'continuar_conversa', 'Continuar conversa'
 		GABINETE_PESSOA = 'gabinete_agendado_pessoa', 'Gabinete agendado (para a pessoa)'
 		GABINETE_PASTOR = 'gabinete_agendado_pastor', 'Gabinete agendado (aviso ao pastor)'
+		GABINETE_LEMBRETE = 'gabinete_lembrete', 'Lembrete do gabinete (para a pessoa, na vespera)'
 		RESPONSAVEL_ATRIBUIDO = 'responsavel_atribuido', 'Nova pessoa no rodizio (aviso ao responsavel)'
 		CONVITE_QUESTIONARIO = 'convite_questionario', 'Convite de questionario'
 		ALERTA_SISTEMA = 'alerta_sistema', 'Alerta do sistema (aviso ao administrador)'

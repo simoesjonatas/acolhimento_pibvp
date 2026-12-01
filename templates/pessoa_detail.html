@@ -420,10 +420,11 @@
                     </div>
                     {% if registro.pastor %}<p class="gabinete-pastor">Pastor: <strong>{{ registro.pastor.get_full_name|default:registro.pastor.username }}</strong></p>{% endif %}
                     {% if registro.observacoes %}<p>{{ registro.observacoes|linebreaksbr }}</p>{% endif %}
-                    {% if registro.aviso_pessoa or registro.aviso_pastor %}
+                    {% if registro.aviso_pessoa or registro.aviso_pastor or registro.lembrete_resultado %}
                     <ul class="gabinete-avisos">
                         {% if registro.aviso_pessoa %}<li>{{ registro.aviso_pessoa }}</li>{% endif %}
                         {% if registro.aviso_pastor %}<li>{{ registro.aviso_pastor }}</li>{% endif %}
+                        {% if registro.lembrete_resultado %}<li>{{ registro.lembrete_resultado }}</li>{% endif %}
                     </ul>
                     {% endif %}
                     {% if registro.criado_por %}<small>Registrado por {{ registro.criado_por.get_full_name|default:registro.criado_por.username }}</small>{% endif %}
