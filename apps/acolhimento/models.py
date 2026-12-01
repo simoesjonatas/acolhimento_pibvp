@@ -104,6 +104,9 @@ class PrimeiroContato(models.Model):
 
 	nome = models.CharField(max_length=150)
 	telefone_whatsapp = models.CharField(max_length=20, validators=[telefone_whatsapp_validator])
+	# Forma unica do numero (sem mascara, DDI e 9o digito), mantida no save(): e ela
+	# que o banco usa para impedir duas pessoas com o mesmo WhatsApp.
+	telefone_chave = models.CharField(max_length=20, blank=True, default='', editable=False)
 	# Identidade LID do WhatsApp (ex.: '48722243260432@lid'). Desde a migracao para LID,
 	# o WhatsApp rejeita (erro 463) envios enderecados ao telefone de quem ja migrou; e
 	# preciso enviar para o LID. Aprendemos o valor no webhook, via `key.remoteJidAlt`.
@@ -162,9 +165,30 @@ class PrimeiroContato(models.Model):
 		permissions = [
 			('pode_conversar_pessoas', 'Pode ver e enviar mensagens das pessoas'),
 		]
+		constraints = [
+			models.UniqueConstraint(
+				fields=['telefone_chave'],
+				condition=~models.Q(telefone_chave=''),
+				name='pessoa_telefone_unico',
+				violation_error_message='Este número de WhatsApp já está cadastrado.',
+			),
+		]
+		indexes = [
+			models.Index(fields=['status'], name='pessoa_status_idx'),
+			models.Index(fields=['-criado_em'], name='pessoa_criado_idx'),
+		]
 
 	def __str__(self):
 		return f'{self.nome} ({self.get_status_display()})'
+
+	def save(self, *args, **kwargs):
+		from apps.acolhimento.phone_utils import chave_telefone
+
+		self.telefone_chave = chave_telefone(self.telefone_whatsapp)
+		update_fields = kwargs.get('update_fields')
+		if update_fields is not None and 'telefone_whatsapp' in update_fields:
+			kwargs['update_fields'] = {*update_fields, 'telefone_chave'}
+		super().save(*args, **kwargs)
 
 	def get_como_conheceu_display(self):
 		# Substitui o get_FOO_display automatico (o campo nao tem mais `choices`).
@@ -460,6 +484,9 @@ class RegistroGabinete(models.Model):
 	# Resultado dos avisos automaticos do agendamento (texto curto para a tela).
 	aviso_pessoa = models.CharField(max_length=255, blank=True)
 	aviso_pastor = models.CharField(max_length=255, blank=True)
+	# Lembrete para a pessoa na vespera (cron `lembrar_gabinetes`): quando foi tratado e o que aconteceu.
+	lembrete_em = models.DateTimeField(null=True, blank=True)
+	lembrete_resultado = models.CharField(max_length=255, blank=True)
 
 	class Meta:
 		ordering = ['-data', '-hora', '-criado_em']
@@ -799,9 +826,9 @@ class RespostaPergunta(models.Model):
 class TemplateWhatsapp(models.Model):
 	"""Configuracao das mensagens padrao do WhatsApp, editavel pela aplicacao.
 
-	Na Twilio, guarda o Content Template SID e suas variaveis. Na API oficial da
-	Meta, guarda o nome e o idioma do template aprovado (as variaveis sao as
-	mesmas da Twilio). No Evolution, guarda o texto simples equivalente. Quando
+	Na API oficial da Meta, guarda o nome, o idioma e as variaveis do template
+	aprovado (`content_sid` e legado da Twilio, removida em 2026-12, e nao e mais
+	usado). No Evolution, guarda o texto simples equivalente. Quando
 	preenchido, sobrescreve o valor do .env (settings); vazio => usa o .env.
 	Os valores de `tipo` batem com metadata_envio['tipo_template'] das mensagens.
 	"""
@@ -811,8 +838,10 @@ class TemplateWhatsapp(models.Model):
 		CONTINUAR = 'continuar_conversa', 'Continuar conversa'
 		GABINETE_PESSOA = 'gabinete_agendado_pessoa', 'Gabinete agendado (para a pessoa)'
 		GABINETE_PASTOR = 'gabinete_agendado_pastor', 'Gabinete agendado (aviso ao pastor)'
+		GABINETE_LEMBRETE = 'gabinete_lembrete', 'Lembrete do gabinete (para a pessoa, na vespera)'
 		RESPONSAVEL_ATRIBUIDO = 'responsavel_atribuido', 'Nova pessoa no rodizio (aviso ao responsavel)'
 		CONVITE_QUESTIONARIO = 'convite_questionario', 'Convite de questionario'
+		ALERTA_SISTEMA = 'alerta_sistema', 'Alerta do sistema (aviso ao administrador)'
 
 	tipo = models.CharField(max_length=40, choices=Tipo.choices, unique=True)
 	content_sid = models.CharField('Content Template SID', max_length=64, blank=True)
@@ -1046,3 +1075,24 @@ class TabelaPrecoWhatsapp(models.Model):
 			valor and valor > 0
 			for valor in (self.preco_marketing, self.preco_utility, self.preco_authentication, self.preco_service)
 		)
+
+
+class AlertaSistema(models.Model):
+	"""Alerta mandado no WhatsApp de quem marcou "Recebe alertas do sistema".
+
+	Guarda cada alerta para nao repetir o mesmo aviso (mesma `chave`) a cada rodada do
+	cron e para ter o historico do que aconteceu.
+	"""
+
+	chave = models.CharField(max_length=60, db_index=True)
+	mensagem = models.TextField()
+	resultado = models.TextField(blank=True)
+	criado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+
+	class Meta:
+		ordering = ['-criado_em']
+		verbose_name = 'Alerta do sistema'
+		verbose_name_plural = 'Alertas do sistema'
+
+	def __str__(self):
+		return f'{self.chave}: {self.mensagem[:60]}'

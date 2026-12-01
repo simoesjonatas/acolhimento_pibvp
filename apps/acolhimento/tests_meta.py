@@ -265,11 +265,8 @@ class MetaTemplateConfigTests(TestCase):
 		self.assertEqual(bloco['idioma'], 'pt_BR')
 		self.assertEqual(bloco['parametros'], {'1': 'Joao', '2': 'Igreja Joao'})
 
-	def test_variaveis_do_env_da_meta_nao_da_twilio(self):
-		with override_settings(
-			TWILIO_TEMPLATE_OPT_IN_VARIABLES='{"9": "twilio"}',
-			META_TEMPLATE_OPT_IN_VARIABLES='{"9": "meta"}',
-		):
+	def test_variaveis_vem_do_env_da_meta(self):
+		with override_settings(META_TEMPLATE_OPT_IN_VARIABLES='{"9": "meta"}'):
 			self.assertEqual(template_config.variaveis_dict_para(TemplateWhatsapp.Tipo.PRIMEIRO_CONTATO), {'9': 'meta'})
 
 
@@ -777,7 +774,7 @@ class MetaEnfileiramentoViewsTests(TestCase):
 		self.pessoa = _pessoa(nome='Visitante', telefone='31955554444')
 
 	def test_dashboard_enfileira_opt_in_com_bloco_meta(self):
-		TemplateWhatsapp.objects.create(tipo=TemplateWhatsapp.Tipo.PRIMEIRO_CONTATO, meta_nome='boas_vindas', content_sid='HXignorado')
+		TemplateWhatsapp.objects.create(tipo=TemplateWhatsapp.Tipo.PRIMEIRO_CONTATO, meta_nome='boas_vindas')
 
 		resp = self.client.post(reverse('dashboard'), {'action': 'disparar_template_opt_in'})
 		self.assertEqual(resp.status_code, 302)
@@ -790,7 +787,7 @@ class MetaEnfileiramentoViewsTests(TestCase):
 		self.assertNotIn('evolution_texto', mensagem.metadata_envio)
 
 	def test_dashboard_exige_nome_do_template(self):
-		TemplateWhatsapp.objects.create(tipo=TemplateWhatsapp.Tipo.PRIMEIRO_CONTATO, content_sid='HXsoTwilio')
+		TemplateWhatsapp.objects.create(tipo=TemplateWhatsapp.Tipo.PRIMEIRO_CONTATO, texto_evolution='So texto')
 		resp = self.client.post(reverse('dashboard'), {'action': 'disparar_template_opt_in'})
 		self.assertEqual(resp.status_code, 302)
 		self.assertFalse(MensagemContato.objects.filter(pessoa=self.pessoa).exists())
@@ -1005,6 +1002,7 @@ class MetaTravasJanelaTests(TestCase):
 			whatsapp_rules.motivo_bloqueio_livre(sem_opt_in)[0], 'whatsapp_sem_interacao_previa'
 		)
 
+		# Valor antigo ('twilio') cai no modo Meta desde a remocao da Twilio.
 		for provider in ('twilio', 'meta'):
 			with self.subTest(provider=provider), override_settings(WHATSAPP_PROVIDER=provider):
 				self.assertTrue(whatsapp_rules.travas_api_oficial_ativas())
@@ -1167,14 +1165,7 @@ class TelasPorProviderTests(TestCase):
 		self.assertIn('Variaveis (JSON)', html)
 		self.assertNotIn('Content Template SID', html)
 		self.assertNotIn('Mensagem de boas-vindas no WhatsApp', html)
-		self.assertIn('type="hidden" name="opt_in_sid"', html)
 		self.assertIn('type="hidden" name="opt_in_texto_evolution"', html)
-
-		html = self._tela_templates('twilio')
-		self.assertIn('Content Template SID', html)
-		self.assertIn('Variaveis (JSON)', html)
-		self.assertNotIn('Nome do template (Meta)', html)
-		self.assertNotIn('Mensagem de boas-vindas no WhatsApp', html)
 
 		html = self._tela_templates('evolution')
 		self.assertIn('Mensagem de boas-vindas no WhatsApp', html)
@@ -1202,14 +1193,16 @@ class TelasPorProviderTests(TestCase):
 		self.assertEqual(cfg.content_sid, 'HXguardado')
 		self.assertEqual(cfg.texto_evolution, 'Oi {nome}, texto guardado')
 
+	@override_settings(WHATSAPP_PROVIDER='evolution')
 	def test_campo_oculto_com_erro_aparece_para_corrigir(self):
-		TemplateWhatsapp.objects.create(tipo=TemplateWhatsapp.Tipo.PRIMEIRO_CONTATO, content_sid='XXerrado')
+		# No Evolution as variaveis ficam ocultas; com erro, aparecem para corrigir.
+		TemplateWhatsapp.objects.create(tipo=TemplateWhatsapp.Tipo.PRIMEIRO_CONTATO, content_variables='nao-e-json')
 		resp = self.client.get(reverse('configuracao-templates'))
+		self.assertContains(resp, 'type="hidden" name="opt_in_variables"')
 		dados = {campo.html_name: campo.value() or '' for campo in resp.context['form']}
 		resp = self.client.post(reverse('configuracao-templates'), dados)
 		self.assertEqual(resp.status_code, 200)
-		self.assertContains(resp, 'Content Template SID')
-		self.assertNotContains(resp, 'type="hidden" name="opt_in_sid"')
+		self.assertNotContains(resp, 'type="hidden" name="opt_in_variables"')
 
 	def test_disparo_massa_sem_modo_template_na_evolution(self):
 		with override_settings(WHATSAPP_PROVIDER='evolution'):
@@ -1219,4 +1212,4 @@ class TelasPorProviderTests(TestCase):
 
 		resp = self.client.get(reverse('mensagens-disparo-massa'))
 		self.assertContains(resp, 'Nome do template (Meta)')
-		self.assertNotContains(resp, 'Content Template SID')
+		self.assertNotContains(resp, 'HXxxxxxxxx')

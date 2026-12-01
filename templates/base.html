@@ -84,6 +84,12 @@
                 >
                     Equipe
                 </a>
+                <a
+                    href="{% url 'gabinete-agenda' %}"
+                    class="nav-link {% if request.resolver_match.url_name == 'gabinete-agenda' %}active{% endif %}"
+                >
+                    Gabinete
+                </a>
                 {% endif %}
                 {% if user.is_staff or user.is_superuser %}
                 <a

@@ -1,7 +1,7 @@
 """Webhook da WhatsApp Cloud API (API oficial da Meta): entrada + status de entrega.
 
-Equivalente aos webhooks da Twilio (`TwilioInboundWebhookView` / `TwilioStatusWebhookView`)
-e do Evolution (`EvolutionWebhookView`), no formato do Graph API:
+Recebe as mensagens e os status de entrega da Meta (o modo Evolution tem o
+proprio webhook, `EvolutionWebhookView`), no formato do Graph API:
 
   GET  -> verificacao do webhook (hub.mode / hub.verify_token / hub.challenge)
   POST -> {"object": "whatsapp_business_account", "entry": [{"changes": [{"field": "messages",
@@ -46,6 +46,7 @@ from apps.acolhimento.models import (
 )
 from apps.acolhimento.phone_utils import (
     build_auto_nome_from_phone,
+    criar_ou_obter_pelo_telefone,
     find_pessoa_by_phone,
     phone_for_cadastro,
 )
@@ -289,8 +290,10 @@ class MetaWebhookView(View):
         flip_legado_pendente = False
 
         pessoa = find_pessoa_by_phone(numero)
+        criada = False
         if not pessoa:
-            pessoa = PrimeiroContato.objects.create(
+            pessoa, criada = criar_ou_obter_pelo_telefone(
+                numero,
                 nome=push_name or build_auto_nome_from_phone(numero),
                 telefone_whatsapp=phone_for_cadastro(numero),
                 primeira_vez=True,
@@ -301,6 +304,7 @@ class MetaWebhookView(View):
                 status=PrimeiroContato.StatusAcolhimento.PRIMEIRO_CONTATO,
                 observacoes='Pre-cadastro criado automaticamente via webhook do WhatsApp.',
             )
+        if criada:
             InteracaoAcolhimento.objects.create(
                 pessoa=pessoa,
                 tipo=InteracaoAcolhimento.TipoInteracao.RESPOSTA_RECEBIDA,

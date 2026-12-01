@@ -10,12 +10,12 @@ from apps.acolhimento.models import MensagemContato, PrimeiroContato
 # ---------------------------------------------------------------------------
 # TRAVAS DE ENVIO LIVRE POR PROVIDER
 #
-# Na API oficial (Meta e Twilio) valem as duas travas de envio livre:
+# Na API oficial da Meta valem as duas travas de envio livre:
 #
 #   1. opt-in previo  -> pessoa_pode_receber_whatsapp()
 #   2. janela de 24h  -> pode_enviar_livre() e motivo_bloqueio_livre()
 #
-# Fora da janela a Meta recusa texto livre (erro 131047 / 63016 na Twilio): so um
+# Fora da janela a Meta recusa texto livre (erro 131047): so um
 # template aprovado reabre a conversa. No modo Evolution (WhatsApp Web) as travas
 # ficam desligadas, como desde 2026-09, porque ali o texto livre passa.
 # A mesma regra (`travas_api_oficial_ativas`) liga/desliga os pontos de UI:
@@ -47,7 +47,7 @@ TEMPLATE_CONTINUAR_TIPO = 'continuar_conversa'
 
 
 def travas_api_oficial_ativas() -> bool:
-    """True quando valem opt-in previo e janela de 24h: API oficial (Meta ou Twilio).
+    """True quando valem opt-in previo e janela de 24h: API oficial da Meta.
 
     So o modo Evolution (WhatsApp Web) fica de fora. Le o settings direto (e nao o
     template_config) para nao criar ciclo de import no load dos models.
@@ -199,26 +199,17 @@ def motivo_bloqueio_template_continuar(pessoa):
 def mensagem_eh_template(mensagem: MensagemContato) -> bool:
     """Toda mensagem enviada via template (opt-in, continuacao ou marketing) e isenta da
     janela de 24h: templates aprovados pela Meta podem iniciar/retomar a conversa.
-    Vale para o Content Template SID da Twilio e para o nome de template da Cloud API."""
+    Vale para o nome de template da Cloud API."""
     metadata = dict(mensagem.metadata_envio or {})
     if metadata.get('tipo_template'):
-        return True
-    template_cfg = dict(metadata.get('twilio_template') or {})
-    if (template_cfg.get('content_sid') or '').strip():
         return True
     meta_cfg = dict(metadata.get('meta_template') or {})
     return bool((meta_cfg.get('nome') or '').strip())
 
 
 def mensagem_eh_template_primeiro_contato(mensagem: MensagemContato) -> bool:
-    from apps.acolhimento import template_config  # lazy: evita ciclo de import no load
     metadata = dict(mensagem.metadata_envio or {})
-    if metadata.get('tipo_template') == 'primeiro_contato_opt_in':
-        return True
-    template_cfg = dict(metadata.get('twilio_template') or {})
-    content_sid = (template_cfg.get('content_sid') or '').strip()
-    opt_in_sid = template_config.opt_in_sid()
-    return bool(content_sid and opt_in_sid and content_sid == opt_in_sid)
+    return metadata.get('tipo_template') == 'primeiro_contato_opt_in'
 
 
 def _eh_whatsapp_saida_livre(mensagem: MensagemContato) -> bool:

@@ -8,7 +8,7 @@
         <div>
             <span class="section-eyebrow">Comunicacao</span>
             <h1>Disparo em massa</h1>
-            {# Trava de opt-in/janela so na API oficial (Meta/Twilio) — ver apps/acolhimento/whatsapp_rules.py. #}
+            {# Trava de opt-in/janela so na API oficial da Meta — ver apps/acolhimento/whatsapp_rules.py. #}
             {% if travas_janela_ativas %}
             <p>Três modos: <strong>mensagem livre</strong> para quem está com a janela de 24h aberta, <strong>template</strong> (marketing) para qualquer pessoa, mesmo com a janela fechada, ou <strong>questionário</strong> (cada pessoa recebe o próprio link: texto livre com a janela aberta{% if convite_por_template %} e o template de convite com a janela fechada{% else %}; com a janela fechada, só depois de configurar o template "Convite de questionário"{% endif %}). Pessoas em Primeiro contato só aparecem quando você escolhe esse status no filtro.</p>
             {% else %}
@@ -114,7 +114,7 @@
                         {% endif %}
                     </span>
                 </label>
-                {# Template de marketing so existe na API oficial (Meta: nome + idioma; Twilio: SID). #}
+                {# Template de marketing so existe na API oficial da Meta (nome + idioma). #}
                 {% if not usa_evolution %}
                 <label class="broadcast-mode-option">
                     <input type="radio" name="modo" value="{{ modo_template }}" data-modo-radio {% if modo_atual == modo_template %}checked{% endif %}>
@@ -123,7 +123,7 @@
                             <svg viewBox="0 0 24 24"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 0 1-5.8-1.6"/></svg>
                         </span>
                         <strong>Template (marketing)</strong>
-                        <small>Envia um template aprovado ({% if usa_meta %}<b>nome do template na Meta</b>{% else %}<b>Content SID</b>{% endif %}) para qualquer pessoa selecionada, mesmo com a janela fechada.</small>
+                        <small>Envia um template aprovado (<b>nome do template na Meta</b>) para qualquer pessoa selecionada, mesmo com a janela fechada.</small>
                     </span>
                 </label>
                 {% endif %}
@@ -158,15 +158,9 @@
             <div class="broadcast-fields" data-fields-template hidden>
                 <div class="broadcast-template-grid">
                     <div>
-                        {% if usa_meta %}
                         <label for="id_content_sid">Nome do template (Meta)</label>
                         {{ form.content_sid }}
                         <small class="table-muted-text">Nome exato do template aprovado no painel da Meta (ex.: <code>convite_evento_pibvp</code>).</small>
-                        {% else %}
-                        <label for="id_content_sid">Content Template SID</label>
-                        {{ form.content_sid }}
-                        <small class="table-muted-text">Copie o SID do template aprovado na Twilio (comeca com HX).</small>
-                        {% endif %}
                         {% if form.content_sid.errors %}<p class="form-errors">{{ form.content_sid.errors|join:', ' }}</p>{% endif %}
                     </div>
                     {% if usa_meta %}
@@ -305,7 +299,7 @@
     var composerHint = form.querySelector('[data-composer-hint]');
     var audienceHint = form.querySelector('[data-audience-mode-hint]');
     var rows = Array.prototype.slice.call(form.querySelectorAll('.broadcast-row'));
-    // Travas de opt-in/janela de 24h: so na API oficial (Meta/Twilio).
+    // Travas de opt-in/janela de 24h: so na API oficial da Meta.
     var travasAtivas = {{ travas_janela_ativas|yesno:'true,false' }};
     var conviteTemplate = {{ convite_por_template|yesno:'true,false' }};
     var checkboxes = Array.prototype.slice.call(form.querySelectorAll('[data-audience-checkbox]'));

@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+
+{% block title %}Agenda do gabinete{% endblock %}
+
+{% block content %}
+<div class="gabinete-agenda-page">
+    <section class="page-hero">
+        <div>
+            <span class="section-eyebrow">Gabinete pastoral</span>
+            <h1>Agenda da semana</h1>
+            <p>{{ agenda.inicio|date:'d/m' }} a {{ agenda.fim|date:'d/m/Y' }} · {{ agenda.total }} gabinete{{ agenda.total|pluralize }} agendado{{ agenda.total|pluralize }}. A pessoa recebe um lembrete no WhatsApp na véspera.</p>
+        </div>
+        <nav class="equipe-periodo" aria-label="Gabinetes de quem">
+            <a class="{% if quem == 'meus' %}is-ativo{% endif %}" href="?semana={{ agenda.inicio|date:'Y-m-d' }}&amp;quem=meus"{% if quem == 'meus' %} aria-current="true"{% endif %}>Os meus</a>
+            <a class="{% if quem == 'todos' %}is-ativo{% endif %}" href="?semana={{ agenda.inicio|date:'Y-m-d' }}&amp;quem=todos"{% if quem == 'todos' %} aria-current="true"{% endif %}>Todos os pastores</a>
+        </nav>
+    </section>
+
+    <nav class="agenda-semana-nav" aria-label="Trocar de semana">
+        <a class="btn secundario" href="?semana={{ agenda.anterior|date:'Y-m-d' }}&amp;quem={{ quem }}">
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+            <span class="btn-text">Semana anterior</span>
+        </a>
+        {% if not agenda.e_esta_semana %}
+        <a class="btn secundario" href="?quem={{ quem }}">Esta semana</a>
+        {% endif %}
+        <a class="btn secundario" href="?semana={{ agenda.proxima|date:'Y-m-d' }}&amp;quem={{ quem }}">
+            <span class="btn-text">Próxima semana</span>
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </a>
+    </nav>
+
+    <section class="agenda-dias">
+        {% for dia in agenda.dias %}
+        <article class="agenda-dia{% if dia.hoje %} is-hoje{% endif %}{% if not dia.itens %} is-vazio{% endif %}">
+            <header>
+                <strong>{{ dia.nome }}</strong>
+                <span>{{ dia.data|date:'d/m' }}{% if dia.hoje %} · hoje{% endif %}</span>
+            </header>
+            {% if dia.itens %}
+            <ul>
+                {% for item in dia.itens %}
+                {% with r=item.registro %}
+                <li class="agenda-item agenda-{{ item.situacao }}">
+                    <span class="agenda-hora">{{ r.hora|time:'H:i' }}</span>
+                    <div>
+                        <a href="{% url 'pessoas-detalhe' r.pessoa_id %}?aba=gabinete">{{ r.pessoa.nome }}</a>
+                        <small>
+                            {% if r.pastor %}{{ r.pastor.get_full_name|default:r.pastor.username }}{% else %}Sem pastor definido{% endif %}
+                            {% if item.situacao == 'realizado' %} · realizado{% elif item.situacao == 'remarcado' %} · remarcado{% endif %}
+                        </small>
+                        {% if item.situacao == 'agendado' and r.lembrete_resultado %}<small class="agenda-lembrete">{{ r.lembrete_resultado }}</small>{% endif %}
+                    </div>
+                </li>
+                {% endwith %}
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p>Nenhum gabinete.</p>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </section>
+</div>
+{% endblock %}

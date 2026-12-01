@@ -29,6 +29,7 @@ from apps.acolhimento.views import (
     ConfiguracaoTemplatesView,
     DisparoMensagemMassaView,
     PainelEquipeView,
+    GabineteAgendaView,
     EnviarConviteWhatsappView,
     EnviarTemplateContinuarView,
     ExcluirConviteQuestionarioView,
@@ -62,8 +63,6 @@ from apps.acolhimento.views import (
     RegistroGabineteCreateView,
     RelatorioPessoasView,
     RespostaConviteDetailView,
-    TwilioInboundWebhookView,
-    TwilioStatusWebhookView,
 )
 
 urlpatterns = [
@@ -89,8 +88,6 @@ urlpatterns = [
     path('configuracoes/como-conheceu/opcao/<int:pk>/ativar/', OpcaoComoConheceuToggleView.as_view(), name='como-conheceu-opcao-ativar'),
     path('configuracoes/como-conheceu/opcao/<int:pk>/excluir/', OpcaoComoConheceuDeleteView.as_view(), name='como-conheceu-opcao-excluir'),
     path('configuracoes/como-conheceu/opcao/<int:pk>/mover/', OpcaoComoConheceuMoverView.as_view(), name='como-conheceu-opcao-mover'),
-    path('mensagens/webhook/twilio-status/', TwilioStatusWebhookView.as_view(), name='mensagens-webhook-twilio-status'),
-    path('mensagens/webhook/twilio-inbound/', TwilioInboundWebhookView.as_view(), name='mensagens-webhook-twilio-inbound'),
     path('mensagens/webhook/evolution/', EvolutionWebhookView.as_view(), name='mensagens-webhook-evolution'),
     path('mensagens/webhook/meta/', MetaWebhookView.as_view(), name='mensagens-webhook-meta'),
     path('mensagens/<int:pk>/excluir/', MensagemContatoExcluirView.as_view(), name='mensagens-excluir'),
@@ -111,6 +108,7 @@ urlpatterns = [
     path('pessoas/exportar-csv/', PrimeiroContatoExportCsvView.as_view(), name='pessoas-exportar-csv'),
     path('aguardando-resposta/', AguardandoRespostaView.as_view(), name='aguardando-resposta'),
     path('equipe/', PainelEquipeView.as_view(), name='painel-equipe'),
+    path('gabinete/agenda/', GabineteAgendaView.as_view(), name='gabinete-agenda'),
     path('conversas-ia/', ConversasIAView.as_view(), name='conversas-ia'),
     path('pessoas/<int:pk>/gerar-convite/', GerarConviteQuestionarioView.as_view(), name='pessoas-gerar-convite'),
     path('questionarios/respostas/', QuestionarioRespostasListView.as_view(), name='questionarios-respostas'),

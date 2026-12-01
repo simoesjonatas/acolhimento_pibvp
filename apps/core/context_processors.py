@@ -19,15 +19,14 @@ def whatsapp_conexao(request):
     """Indicador discreto (no menu) do estado da conexao do WhatsApp.
 
     Modo Evolution: estado da sessao pareada (open/connecting/close). Modo Meta
-    (API oficial): se o Graph API responde pelo numero configurado. No modo Twilio
-    retorna vazio (nao renderiza). O estado e cacheado por 30s para nao chamar a
+    (API oficial): se o Graph API responde pelo numero configurado. O estado e cacheado por 30s para nao chamar a
     API a cada requisicao.
     """
     from django.conf import settings
 
-    provider = (getattr(settings, 'WHATSAPP_PROVIDER', 'twilio') or '').strip().lower()
-    if provider not in ('evolution', 'meta'):
-        return {}
+    from apps.acolhimento import template_config
+
+    provider = template_config.provider()
     if not request.user.is_authenticated:
         return {}
 

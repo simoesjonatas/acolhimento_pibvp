@@ -173,6 +173,13 @@
                                 <small>Quem escrever sem responsável vai para quem está no rodízio, com aviso no WhatsApp do perfil</small>
                             </span>
                         </label>
+                        <label class="permission-toggle" for="{{ form.recebe_alertas_sistema.id_for_label }}">
+                            {{ form.recebe_alertas_sistema }}
+                            <span>
+                                <strong>Recebe alertas do sistema</strong>
+                                <small>WhatsApp no telefone do perfil se o backup falhar, a fila parar ou a Meta recusar mensagens em sequência</small>
+                            </span>
+                        </label>
                         <label class="permission-toggle" for="{{ form.is_staff.id_for_label }}">
                             {{ form.is_staff }}
                             <span>
@@ -185,6 +192,7 @@
                     {{ form.pode_conversar_pessoas.errors }}
                     {{ form.perfil_pastor.errors }}
                     {{ form.recebe_novos_contatos.errors }}
+                    {{ form.recebe_alertas_sistema.errors }}
                     {{ form.is_staff.errors }}
                 </div>
 

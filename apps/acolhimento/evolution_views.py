@@ -12,7 +12,7 @@ from django.core.cache import cache
 from django.shortcuts import render
 from django.views import View
 
-from apps.acolhimento import evolution_service
+from apps.acolhimento import evolution_service, template_config
 
 
 def _as_data_uri(qr: str | None) -> str | None:
@@ -45,11 +45,11 @@ class ConfiguracaoWhatsappConexaoView(LoginRequiredMixin, UserPassesTestMixin, V
         estado = evolution_service.get_connection_state(timeout=3)
         # Mantem o indicador do menu em sincronia com o que a pagina mostra.
         cache.set('wa_conn_estado', estado, 30)
-        provider = (getattr(settings, 'WHATSAPP_PROVIDER', 'twilio') or 'twilio')
-        provider_normalizado = provider.strip().lower()
+        provider = template_config.provider()
+        provider_normalizado = provider
         return {
             'provider_atual': provider,
-            'provider_rotulo': 'Conexao direta' if provider_normalizado == 'evolution' else 'Twilio',
+            'provider_rotulo': 'Conexao direta' if provider_normalizado == 'evolution' else 'API oficial da Meta',
             'usando_evolution': provider_normalizado == 'evolution',
             'base_url': settings.EVOLUTION_BASE_URL,
             'public_url': settings.EVOLUTION_PUBLIC_URL,

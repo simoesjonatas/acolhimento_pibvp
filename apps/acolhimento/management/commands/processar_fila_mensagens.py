@@ -3,12 +3,12 @@ from apps.acolhimento.fila_processor import processar_fila_mensagens
 
 
 class Command(BaseCommand):
-    help = 'Processa mensagens pendentes de saida via WhatsApp (Twilio).'
+    help = 'Processa mensagens pendentes de saida via WhatsApp.'
 
     def add_arguments(self, parser):
         parser.add_argument('--limit', type=int, default=20, help='Quantidade maxima de mensagens a processar.')
         parser.add_argument('--ids', nargs='*', type=int, help='Lista opcional de IDs de mensagens para processar.')
-        parser.add_argument('--dry-run', action='store_true', help='Nao envia para Twilio; apenas mostra o que seria processado.')
+        parser.add_argument('--dry-run', action='store_true', help='Nao envia; apenas mostra o que seria processado.')
 
     def handle(self, *args, **options):
         limit = max(int(options['limit']), 0)

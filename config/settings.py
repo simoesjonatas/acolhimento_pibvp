@@ -223,29 +223,17 @@ LOGIN_REDIRECT_URL = 'dashboard'
 LOGOUT_REDIRECT_URL = 'login'
 
 
-TWILIO_ENABLED = os.getenv('TWILIO_ENABLED', 'False').lower() == 'true'
-TWILIO_ACCOUNT_SID = os.getenv('TWILIO_ACCOUNT_SID', '')
-TWILIO_AUTH_TOKEN = os.getenv('TWILIO_AUTH_TOKEN', '')
-TWILIO_WHATSAPP_FROM = os.getenv('TWILIO_WHATSAPP_FROM', 'whatsapp:+14155238886')
-TWILIO_STATUS_CALLBACK_URL = os.getenv('TWILIO_STATUS_CALLBACK_URL', '')
-TWILIO_REQUEST_TIMEOUT_SECONDS = int(os.getenv('TWILIO_REQUEST_TIMEOUT_SECONDS', '10'))
-TWILIO_TEMPLATE_OPT_IN_SID = os.getenv('TWILIO_TEMPLATE_OPT_IN_SID', '')
-TWILIO_TEMPLATE_OPT_IN_VARIABLES = os.getenv('TWILIO_TEMPLATE_OPT_IN_VARIABLES', '{}')
-# Template de continuacao: reabre a janela de 24h depois que ela fecha (diferente do de boas-vindas).
-TWILIO_TEMPLATE_CONTINUAR_SID = os.getenv('TWILIO_TEMPLATE_CONTINUAR_SID', 'HX7e2031da82a4a61e7e887be341a3c2af')
-TWILIO_TEMPLATE_CONTINUAR_VARIABLES = os.getenv('TWILIO_TEMPLATE_CONTINUAR_VARIABLES', '{}')
-
-
 # ---------------------------------------------------------------------------
-# Provider de WhatsApp: 'meta' (API oficial / Cloud API), 'evolution' ou 'twilio'.
-# O padrao do app e 'meta' (producao usa a API oficial desde 2026-10-31): sobe
-# com as travas de opt-in/janela de 24h ligadas e sem o ritmo anti-bloqueio da
-# Evolution. Durante os testes o padrao e 'twilio': mesmas regras da API oficial,
-# sem depender das credenciais da Meta (e o modo Baileys tentaria enviar de verdade).
-# Sempre trocavel por ambiente: WHATSAPP_PROVIDER=meta|twilio|evolution.
+# Provider de WhatsApp: 'meta' (API oficial / Cloud API, padrao) ou 'evolution'.
+# Producao usa a API oficial desde 2026-10-31: travas de opt-in/janela de 24h
+# ligadas e sem o ritmo anti-bloqueio da Evolution. A Twilio foi removida em
+# 2026-12 (qualquer outro valor cai no modo Meta).
 # ---------------------------------------------------------------------------
-_default_whatsapp_provider = 'twilio' if 'test' in sys.argv else 'meta'
-WHATSAPP_PROVIDER = os.getenv('WHATSAPP_PROVIDER', _default_whatsapp_provider).strip().lower()
+WHATSAPP_PROVIDER = os.getenv('WHATSAPP_PROVIDER', 'meta').strip().lower()
+if WHATSAPP_PROVIDER != 'evolution':
+    WHATSAPP_PROVIDER = 'meta'
+# Nos testes nada sai para a Meta de verdade: o Graph API aponta para uma porta fechada.
+_TESTANDO = 'test' in sys.argv
 
 # Evolution API (Baileys / WhatsApp Web). Defaults casam com evolution/docker-compose.yml.
 EVOLUTION_BASE_URL = os.getenv('EVOLUTION_BASE_URL', 'http://localhost:8085').rstrip('/')
@@ -266,7 +254,7 @@ EVOLUTION_WEBHOOK_EVENTS = _split_env_list(
 EVOLUTION_WEBHOOK_BY_EVENTS = _env_bool('EVOLUTION_WEBHOOK_BY_EVENTS', False)
 EVOLUTION_WEBHOOK_BASE64 = _env_bool('EVOLUTION_WEBHOOK_BASE64', False)
 EVOLUTION_WEBHOOK_SECRET = os.getenv('EVOLUTION_WEBHOOK_SECRET', '').strip()
-# No modo Baileys nao existe template aprovado: as mensagens de "template" da Twilio
+# No modo Baileys nao existe template aprovado: as mensagens de template
 # (opt-in / continuar) viram texto simples. {nome} e substituido pelo nome da pessoa.
 EVOLUTION_TEXTO_OPTIN = os.getenv('EVOLUTION_TEXTO_OPTIN') or (
     'Ola {nome}! Aqui e o acolhimento da PIBVP. Podemos conversar por aqui?'
@@ -286,11 +274,13 @@ EVOLUTION_TEXTO_CONTINUAR = os.getenv('EVOLUTION_TEXTO_CONTINUAR') or (
 #   META_WA_VERIFY_TOKEN     -> string escolhida por nos; a Meta devolve no GET de
 #                               verificacao do webhook
 # Os templates sao identificados por NOME + IDIOMA (ex.: boas_vindas / pt_BR), e
-# as variaveis seguem a mesma convencao da Twilio: {"1": "{nome}"} => a variavel
-# 1 do corpo recebe o nome da pessoa.
+# as variaveis seguem a convencao {"1": "{nome}"} => a variavel 1 do corpo
+# recebe o nome da pessoa.
 # ---------------------------------------------------------------------------
 META_WA_API_VERSION = os.getenv('META_WA_API_VERSION', 'v22.0').strip()
-META_WA_GRAPH_BASE_URL = os.getenv('META_WA_GRAPH_BASE_URL', 'https://graph.facebook.com').rstrip('/')
+META_WA_GRAPH_BASE_URL = (
+    'http://127.0.0.1:9' if _TESTANDO else os.getenv('META_WA_GRAPH_BASE_URL', 'https://graph.facebook.com')
+).rstrip('/')
 META_WA_PHONE_NUMBER_ID = os.getenv('META_WA_PHONE_NUMBER_ID', '').strip()
 META_WA_BUSINESS_ACCOUNT_ID = os.getenv('META_WA_BUSINESS_ACCOUNT_ID', '').strip()
 META_WA_ACCESS_TOKEN = os.getenv('META_WA_ACCESS_TOKEN', '').strip()

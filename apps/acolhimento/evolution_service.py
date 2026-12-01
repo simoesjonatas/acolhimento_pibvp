@@ -1,6 +1,6 @@
 """Envio de WhatsApp via Evolution API (Baileys / WhatsApp Web).
 
-Alternativa a `twilio_service.py` para avaliar a troca da Twilio. Usa apenas a
+Alternativa a API oficial da Meta (WhatsApp Web). Usa apenas a
 stdlib (urllib) — sem novas dependencias. A instancia precisa estar conectada
 (QR pareado) para o envio funcionar. Config em settings (EVOLUTION_*).
 """

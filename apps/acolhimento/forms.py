@@ -300,12 +300,13 @@ class DisparoMensagemMassaForm(forms.Form):
         required=False,
         widget=forms.Textarea(attrs={'rows': 5, 'placeholder': 'Escreva a mensagem que sera enviada...'}),
     )
+    # Nome do template aprovado na Meta (o campo guarda o nome desde a saida da Twilio).
     content_sid = forms.CharField(
         required=False,
-        label='Content Template SID',
-        widget=forms.TextInput(attrs={'placeholder': 'HXxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'}),
+        label='Nome do template (Meta)',
+        widget=forms.TextInput(attrs={'placeholder': 'convite_evento_pibvp'}),
     )
-    # Somente na API oficial da Meta: idioma do template (o nome vai em `content_sid`).
+    # Idioma do template (o nome vai em `content_sid`).
     template_idioma = forms.CharField(
         required=False,
         label='Idioma do template',
@@ -388,10 +389,8 @@ class DisparoMensagemMassaForm(forms.Form):
                 cleaned['cabecalho_info'] = self._validar_arquivo_cabecalho(cleaned.get('cabecalho_midia'))
                 if not self.has_error('content_sid') and not self.has_error('template_idioma'):
                     self._conferir_template_meta(cleaned, sid, idioma)
-            elif not sid:
-                self.add_error('content_sid', 'Informe o Content Template SID para o disparo por template.')
-            elif not sid.startswith('HX'):
-                self.add_error('content_sid', 'O Content SID da Twilio comeca com "HX".')
+            else:
+                self.add_error('modo', 'O disparo por template so existe na API oficial da Meta.')
         elif modo == self.MODO_QUESTIONARIO:
             if not cleaned.get('questionario'):
                 self.add_error('questionario', 'Escolha o questionario que sera enviado.')
@@ -704,13 +703,8 @@ META_IDIOMA_ERRO = 'Use o codigo de idioma da Meta, ex.: pt_BR.'
 
 
 class TemplatesWhatsappForm(forms.Form):
-    """Edita os templates Twilio, os templates da Meta e os textos equivalentes do WhatsApp."""
+    """Edita os templates da Meta e os textos equivalentes do WhatsApp."""
 
-    opt_in_sid = forms.CharField(
-        required=False,
-        label='Primeiro contato — Content Template SID',
-        widget=forms.TextInput(attrs={'placeholder': 'HXxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'}),
-    )
     opt_in_variables = forms.CharField(
         required=False,
         label='Primeiro contato — Variaveis (JSON)',
@@ -733,11 +727,6 @@ class TemplatesWhatsappForm(forms.Form):
         required=False,
         label='Primeiro contato — Idioma do template (Meta)',
         widget=forms.TextInput(attrs={'placeholder': 'pt_BR'}),
-    )
-    continuar_sid = forms.CharField(
-        required=False,
-        label='Continuar conversa — Content Template SID',
-        widget=forms.TextInput(attrs={'placeholder': 'HXxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'}),
     )
     continuar_variables = forms.CharField(
         required=False,
@@ -787,6 +776,18 @@ class TemplatesWhatsappForm(forms.Form):
     )
     gab_pastor_meta_idioma = forms.CharField(required=False, widget=forms.TextInput(attrs={'placeholder': 'pt_BR'}))
     gab_pastor_variables = forms.CharField(required=False, widget=forms.Textarea(attrs={'rows': 2}))
+    gab_lembrete_texto = forms.CharField(
+        required=False,
+        label='Gabinete — Lembrete na vespera',
+        widget=forms.Textarea(attrs={'rows': 2}),
+    )
+    gab_lembrete_meta_nome = forms.CharField(
+        required=False,
+        label='Gabinete (lembrete) — Nome do template (Meta)',
+        widget=forms.TextInput(attrs={'placeholder': 'gabinete_lembrete'}),
+    )
+    gab_lembrete_meta_idioma = forms.CharField(required=False, widget=forms.TextInput(attrs={'placeholder': 'pt_BR'}))
+    gab_lembrete_variables = forms.CharField(required=False, widget=forms.Textarea(attrs={'rows': 2}))
     resp_texto = forms.CharField(
         required=False,
         label='Rodizio — Aviso para o responsavel',
@@ -811,25 +812,32 @@ class TemplatesWhatsappForm(forms.Form):
     )
     quest_meta_idioma = forms.CharField(required=False, widget=forms.TextInput(attrs={'placeholder': 'pt_BR'}))
     quest_variables = forms.CharField(required=False, widget=forms.Textarea(attrs={'rows': 2}))
+    alerta_texto = forms.CharField(
+        required=False,
+        label='Alerta do sistema — Mensagem',
+        widget=forms.Textarea(attrs={'rows': 2}),
+    )
+    alerta_meta_nome = forms.CharField(
+        required=False,
+        label='Alerta do sistema — Nome do template (Meta)',
+        widget=forms.TextInput(attrs={'placeholder': 'alerta_sistema'}),
+    )
+    alerta_meta_idioma = forms.CharField(required=False, widget=forms.TextInput(attrs={'placeholder': 'pt_BR'}))
+    alerta_variables = forms.CharField(required=False, widget=forms.Textarea(attrs={'rows': 2}))
 
     def clean(self):
         cleaned = super().clean()
-        for campo in ('opt_in_sid', 'continuar_sid'):
-            sid = (cleaned.get(campo) or '').strip()
-            if sid and not sid.startswith('HX'):
-                self.add_error(campo, 'O Content SID da Twilio comeca com "HX".')
-            cleaned[campo] = sid
-        for campo in ('opt_in_meta_nome', 'continuar_meta_nome', 'gab_pessoa_meta_nome', 'gab_pastor_meta_nome', 'resp_meta_nome', 'quest_meta_nome'):
+        for campo in ('opt_in_meta_nome', 'continuar_meta_nome', 'gab_pessoa_meta_nome', 'gab_pastor_meta_nome', 'gab_lembrete_meta_nome', 'resp_meta_nome', 'quest_meta_nome', 'alerta_meta_nome'):
             nome = (cleaned.get(campo) or '').strip()
             if nome and not META_TEMPLATE_NOME_RE.match(nome):
                 self.add_error(campo, META_TEMPLATE_NOME_ERRO)
             cleaned[campo] = nome
-        for campo in ('opt_in_meta_idioma', 'continuar_meta_idioma', 'gab_pessoa_meta_idioma', 'gab_pastor_meta_idioma', 'resp_meta_idioma', 'quest_meta_idioma'):
+        for campo in ('opt_in_meta_idioma', 'continuar_meta_idioma', 'gab_pessoa_meta_idioma', 'gab_pastor_meta_idioma', 'gab_lembrete_meta_idioma', 'resp_meta_idioma', 'quest_meta_idioma', 'alerta_meta_idioma'):
             idioma = (cleaned.get(campo) or '').strip() or 'pt_BR'
             if not META_IDIOMA_RE.match(idioma):
                 self.add_error(campo, META_IDIOMA_ERRO)
             cleaned[campo] = idioma
-        for campo in ('opt_in_variables', 'continuar_variables', 'gab_pessoa_variables', 'gab_pastor_variables', 'resp_variables', 'quest_variables'):
+        for campo in ('opt_in_variables', 'continuar_variables', 'gab_pessoa_variables', 'gab_pastor_variables', 'gab_lembrete_variables', 'resp_variables', 'quest_variables', 'alerta_variables'):
             raw = (cleaned.get(campo) or '').strip() or '{}'
             try:
                 parsed = json.loads(raw)
@@ -838,7 +846,7 @@ class TemplatesWhatsappForm(forms.Form):
             except ValueError:
                 self.add_error(campo, 'JSON invalido. Use um objeto, ex.: {"1": "{nome}"}.')
             cleaned[campo] = raw
-        for campo in ('opt_in_texto_evolution', 'continuar_texto_evolution', 'gab_pessoa_texto', 'gab_pastor_texto', 'resp_texto', 'quest_texto'):
+        for campo in ('opt_in_texto_evolution', 'continuar_texto_evolution', 'gab_pessoa_texto', 'gab_pastor_texto', 'gab_lembrete_texto', 'resp_texto', 'quest_texto', 'alerta_texto'):
             cleaned[campo] = (cleaned.get(campo) or '').strip()
         return cleaned
 
