@@ -80,13 +80,31 @@ class ConviteQuestionarioTemplateTests(TestCase):
 		self.assertNotIn('meta_template', saida.metadata_envio)
 		self.assertIn('Matrícula Novos Membros', saida.conteudo)
 
-	def test_sem_opt_in_continua_bloqueado(self):
+	def test_quem_nunca_respondeu_recebe_pelo_template(self):
+		# Cadastro presencial: chegou ao gabinete sem nunca escrever no WhatsApp.
 		_configurar_template()
 		PrimeiroContato.objects.filter(pk=self.pessoa.pk).update(iniciou_interacao=False)
+		MensagemContato.objects.filter(pessoa=self.pessoa).delete()
 		self.pessoa.refresh_from_db()
-		self.assertIsNotNone(convite_whatsapp.motivo_bloqueio(self.pessoa))
-		self._enviar()
+		self.assertIsNone(convite_whatsapp.motivo_bloqueio(self.pessoa))
+		resp = self._enviar()
+		self.assertContains(resp, 'template da Meta')
+		self.assertEqual(self._saida().metadata_envio['tipo_template'], TIPO)
+
+	def test_quem_nunca_respondeu_sem_template_explica(self):
+		PrimeiroContato.objects.filter(pk=self.pessoa.pk).update(iniciou_interacao=False)
+		resp = self._enviar()
+		self.assertContains(resp, 'ainda não respondeu no WhatsApp')
 		self.assertFalse(MensagemContato.objects.filter(direcao='saida').exists())
+
+	def test_fila_envia_o_convite_para_quem_nunca_respondeu(self):
+		_configurar_template()
+		PrimeiroContato.objects.filter(pk=self.pessoa.pk).update(iniciou_interacao=False)
+		self._enviar()
+		with patch('apps.acolhimento.meta_service.send_template', return_value={'messages': [{'id': 'wamid.2'}]}) as send_template:
+			resultado = processar_fila_mensagens(ids=[self._saida().pk])
+		self.assertEqual(resultado['sucesso'], 1)
+		send_template.assert_called_once()
 
 	def test_disparo_em_massa_usa_template_para_quem_esta_fora_da_janela(self):
 		_configurar_template()
@@ -95,8 +113,12 @@ class ConviteQuestionarioTemplateTests(TestCase):
 		_entrada(aberta, horas_atras=1)
 
 		tela = self.client.get(reverse('mensagens-disparo-massa'))
+		sem_opt_in = _pessoa(nome='Nunca Respondeu', telefone='21900000010', iniciou_interacao=False,
+			status=PrimeiroContato.StatusAcolhimento.EM_GABINETE)
+		tela = self.client.get(reverse('mensagens-disparo-massa'))
 		pode = {item['pessoa'].pk: item['pode_convite'] for item in tela.context['audiencia']}
 		self.assertTrue(pode[self.pessoa.pk])
+		self.assertTrue(pode[sem_opt_in.pk])
 		self.assertContains(tela, 'var conviteTemplate = true;')
 
 		resp = self.client.post(reverse('mensagens-disparo-massa'), {

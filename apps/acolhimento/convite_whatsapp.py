@@ -3,10 +3,11 @@
 - Janela aberta (a pessoa escreveu nas ultimas 24h): sai como texto livre.
 - Janela fechada, na API da Meta: sai pelo template aprovado CONVITE_QUESTIONARIO,
   que pode ser enviado a qualquer hora (template e isento da janela).
-- Janela fechada e sem o template configurado: nao enfileira (a Meta recusaria) e a
+- Pessoa que nunca respondeu no WhatsApp (sem opt-in): tambem vai pelo template,
+  como as boas-vindas. Muita gente chega ao gabinete pelo cadastro presencial e
+  nunca escreveu; a trava de opt-in vale so para o texto livre.
+- Sem o template configurado nesses casos: nao enfileira (a Meta recusaria) e a
   tela explica o que falta.
-
-A pessoa precisa ter respondido alguma vez (opt-in), como nos outros templates.
 """
 from __future__ import annotations
 
@@ -23,10 +24,18 @@ TEXTO_PADRAO = 'Olá, {nome}! Segue o link para responder o questionário "{ques
 VARIAVEIS_PADRAO = {'1': '{nome}', '2': '{questionario}', '3': '{link}'}
 
 CODIGO_JANELA_FECHADA = 'whatsapp_janela_24h_fechada'
+CODIGO_SEM_INTERACAO = 'whatsapp_sem_interacao_previa'
+# Bloqueios do texto livre que o template aprovado resolve.
+_RESOLVIDOS_PELO_TEMPLATE = (CODIGO_JANELA_FECHADA, CODIGO_SEM_INTERACAO)
 ERRO_SEM_TEMPLATE = (
     'A janela de 24h está fechada (a pessoa não escreve há mais de 24h) e o template '
     '"Convite de questionário" não está configurado. Um administrador cadastra o nome '
     'do template aprovado em Configurações > Mensagens do WhatsApp > Questionários.'
+)
+ERRO_SEM_INTERACAO_SEM_TEMPLATE = (
+    'A pessoa ainda não respondeu no WhatsApp e o template "Convite de questionário" '
+    'não está configurado. Um administrador cadastra o nome do template aprovado em '
+    'Configurações > Mensagens do WhatsApp > Questionários.'
 )
 
 
@@ -59,9 +68,9 @@ def parametros(valores: dict[str, str]) -> dict[str, str]:
 
 
 def vai_por_template(pessoa) -> bool:
-    """Janela fechada, mas o template resolve: o convite sai como template da Meta."""
+    """Texto livre bloqueado (janela fechada ou sem opt-in), mas o template resolve."""
     bloqueio = motivo_bloqueio_livre(pessoa)
-    return bool(bloqueio and bloqueio[0] == CODIGO_JANELA_FECHADA and template_configurado())
+    return bool(bloqueio and bloqueio[0] in _RESOLVIDOS_PELO_TEMPLATE and template_configurado())
 
 
 def motivo_bloqueio(pessoa) -> str | None:
@@ -70,8 +79,10 @@ def motivo_bloqueio(pessoa) -> str | None:
     if bloqueio is None:
         return None
     codigo, mensagem = bloqueio
-    if codigo == CODIGO_JANELA_FECHADA and template_config.usando_meta():
-        return None if template_configurado() else ERRO_SEM_TEMPLATE
+    if codigo in _RESOLVIDOS_PELO_TEMPLATE and template_config.usando_meta():
+        if template_configurado():
+            return None
+        return ERRO_SEM_TEMPLATE if codigo == CODIGO_JANELA_FECHADA else ERRO_SEM_INTERACAO_SEM_TEMPLATE
     return mensagem
 
 
