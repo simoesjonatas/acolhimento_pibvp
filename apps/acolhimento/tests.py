@@ -1830,8 +1830,9 @@ class ConfiguracaoTemplatesTests(TestCase):
 			'continuar_texto_evolution': 'Continuar {nome}',
 		})
 		self.assertEqual(resp.status_code, 302)
-		# Primeiro contato, continuar, os dois avisos do gabinete e o aviso do rodizio.
-		self.assertEqual(TemplateWhatsapp.objects.count(), 5)
+		# Primeiro contato, continuar, os dois avisos do gabinete, o aviso do rodizio e o
+		# convite de questionario.
+		self.assertEqual(TemplateWhatsapp.objects.count(), 6)
 		self.assertEqual(template_config.opt_in_sid(), 'HXoptinNOVO')
 		self.assertEqual(template_config.continuar_sid(), 'HXcontinuarNOVO')
 		self.assertEqual(template_config.opt_in_texto_evolution(), 'Boas-vindas {nome}')
@@ -3122,7 +3123,7 @@ class DisparoQuestionarioMassaTests(TestCase):
 		if travas_api_oficial_ativas():
 			self.assertFalse(ConviteQuestionario.objects.filter(pessoa=fechada).exists())
 			avisos = [str(m) for m in get_messages(resp.wsgi_request)]
-			self.assertIn('Ficaram de fora: 1 com a janela de 24h fechada.', avisos)
+			self.assertTrue(any('Ficaram de fora: 1 com a janela de 24h fechada' in aviso for aviso in avisos), avisos)
 		else:
 			self.assertTrue(ConviteQuestionario.objects.filter(pessoa=fechada).exists())
 

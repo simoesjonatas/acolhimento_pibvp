@@ -22,6 +22,7 @@ _ROTULOS = {
     'continuar_conversa': 'o convite para continuar a conversa',
     'marketing_massa': 'o disparo em massa',
     'gabinete_agendado_pessoa': 'a confirmação do gabinete',
+    'convite_questionario': 'o link do questionário',
 }
 
 

@@ -21,6 +21,7 @@ ABAS = [
     ('conversa', 'Boas-vindas e conversa', 'Conversa'),
     ('gabinete', 'Gabinete', 'Gabinete'),
     ('rodizio', 'Rodízio', 'Rodízio'),
+    ('questionarios', 'Questionários', 'Questionários'),
 ]
 ABAS_VALIDAS = [slug for slug, _, _ in ABAS]
 
@@ -32,6 +33,7 @@ EXEMPLOS = {
     'hora': '19:30',
     'pastor': 'Pr. João',
     'voluntario': 'Ana',
+    'questionario': 'Matrícula para Classe de Novos Membros',
 }
 
 CARTOES = [
@@ -75,6 +77,14 @@ CARTOES = [
         'marcadores': ['voluntario', 'pessoa', 'link'], 'nome_vai_na_1': False, 'tem_sid': False,
         'exemplo_nome': 'nova_pessoa_atribuida',
     },
+    {
+        'slug': 'quest', 'tipo': Tipo.CONVITE_QUESTIONARIO, 'aba': 'questionarios',
+        'titulo': 'Convite de questionário',
+        'descricao': 'Link do questionário (botão "Enviar por WhatsApp" na ficha e disparo em massa). Com a janela de 24h aberta sai o texto livre; fechada, só pelo template.',
+        'texto_rotulo': 'Mensagem (texto livre)', 'texto_so_evolution': False,
+        'marcadores': ['nome', 'questionario', 'link'], 'nome_vai_na_1': False, 'tem_sid': False,
+        'exemplo_nome': 'convite_questionario',
+    },
 ]
 
 # Campo de texto de cada cartao no formulario.
@@ -84,6 +94,7 @@ _CAMPO_TEXTO = {
     'gab_pessoa': 'gab_pessoa_texto',
     'gab_pastor': 'gab_pastor_texto',
     'resp': 'resp_texto',
+    'quest': 'quest_texto',
 }
 
 
@@ -163,9 +174,10 @@ def _aplicar(texto: str, marcadores: dict[str, str]) -> str:
 
 
 def _variaveis_padrao(tipo) -> dict:
-    from apps.acolhimento import gabinete_avisos, rodizio
+    from apps.acolhimento import convite_whatsapp, gabinete_avisos, rodizio
 
     return {
+        Tipo.CONVITE_QUESTIONARIO: convite_whatsapp.VARIAVEIS_PADRAO,
         Tipo.GABINETE_PESSOA: gabinete_avisos.VARIAVEIS_PESSOA_PADRAO,
         Tipo.GABINETE_PASTOR: gabinete_avisos.VARIAVEIS_PASTOR_PADRAO,
         Tipo.RESPONSAVEL_ATRIBUIDO: rodizio.VARIAVEIS_AVISO_PADRAO,

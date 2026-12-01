@@ -10,7 +10,7 @@
             <h1>Disparo em massa</h1>
             {# Trava de opt-in/janela so na API oficial (Meta/Twilio) — ver apps/acolhimento/whatsapp_rules.py. #}
             {% if travas_janela_ativas %}
-            <p>Três modos: <strong>mensagem livre</strong> para quem está com a janela de 24h aberta, <strong>template</strong> (marketing) para qualquer pessoa, mesmo com a janela fechada, ou <strong>questionário</strong> (convite em texto livre, também só com a janela aberta). Pessoas em Primeiro contato só aparecem quando você escolhe esse status no filtro.</p>
+            <p>Três modos: <strong>mensagem livre</strong> para quem está com a janela de 24h aberta, <strong>template</strong> (marketing) para qualquer pessoa, mesmo com a janela fechada, ou <strong>questionário</strong> (cada pessoa recebe o próprio link: texto livre com a janela aberta{% if convite_por_template %} e o template de convite com a janela fechada{% else %}; com a janela fechada, só depois de configurar o template "Convite de questionário"{% endif %}). Pessoas em Primeiro contato só aparecem quando você escolhe esse status no filtro.</p>
             {% else %}
             <p>Três modos: <strong>mensagem livre</strong> (texto direto, para qualquer selecionado), <strong>template</strong> (marketing) ou <strong>questionário</strong>, em que cada pessoa recebe o próprio link de resposta. Pessoas em Primeiro contato só aparecem quando você escolhe esse status no filtro.</p>
             {% endif %}
@@ -254,7 +254,7 @@
                     </thead>
                     <tbody>
                         {% for item in audiencia %}
-                        <tr class="broadcast-row" data-pode-livre="{{ item.pode_livre|yesno:'1,0' }}">
+                        <tr class="broadcast-row" data-pode-livre="{{ item.pode_livre|yesno:'1,0' }}" data-pode-convite="{{ item.pode_convite|yesno:'1,0' }}">
                             <td>
                                 <input class="audience-checkbox" type="checkbox" name="pessoas" value="{{ item.pessoa.id }}" id="pessoa-{{ item.pessoa.id }}" data-audience-checkbox {% if item.pessoa.id in selected_pessoas %}checked{% endif %}>
                             </td>
@@ -307,6 +307,7 @@
     var rows = Array.prototype.slice.call(form.querySelectorAll('.broadcast-row'));
     // Travas de opt-in/janela de 24h: so na API oficial (Meta/Twilio).
     var travasAtivas = {{ travas_janela_ativas|yesno:'true,false' }};
+    var conviteTemplate = {{ convite_por_template|yesno:'true,false' }};
     var checkboxes = Array.prototype.slice.call(form.querySelectorAll('[data-audience-checkbox]'));
     var selectedCount = form.querySelector('[data-selected-count]');
     var selecionarTodos = document.getElementById('selecionar-todos');
@@ -347,10 +348,12 @@
             if (template) {
                 audienceHint.textContent = 'No modo template, todos podem ser selecionados.';
             } else if (questionario) {
-                // O convite e texto livre: com a trava ativa ele segue o modo livre.
-                audienceHint.textContent = travasAtivas
-                    ? 'No modo questionário, quem esta com a janela fechada fica indisponivel.'
-                    : 'No modo questionário, todos podem ser selecionados.';
+                // Na janela vai texto livre; fechada, o template de convite (se configurado).
+                audienceHint.textContent = !travasAtivas
+                    ? 'No modo questionário, todos podem ser selecionados.'
+                    : (conviteTemplate
+                        ? 'No modo questionário, quem esta com a janela fechada recebe pelo template de convite (so fica de fora quem nunca respondeu).'
+                        : 'No modo questionário, quem esta com a janela fechada fica indisponivel (configure o template "Convite de questionário").');
             } else {
                 audienceHint.textContent = travasAtivas
                     ? 'No modo livre, quem esta com a janela fechada fica indisponivel.'
@@ -359,9 +362,10 @@
         }
         rows.forEach(function (row) {
             var podeLivre = row.getAttribute('data-pode-livre') === '1';
+            var podeConvite = row.getAttribute('data-pode-convite') === '1';
             var checkbox = row.querySelector('[data-audience-checkbox]');
             if (!checkbox) { return; }
-            var bloqueado = (!template) && (!podeLivre);
+            var bloqueado = template ? false : (questionario ? !podeConvite : !podeLivre);
             checkbox.disabled = bloqueado;
             row.classList.toggle('is-disabled', bloqueado);
             if (bloqueado) { checkbox.checked = false; }

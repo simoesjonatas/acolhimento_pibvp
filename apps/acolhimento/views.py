@@ -28,7 +28,7 @@ from django.views.generic import CreateView, DeleteView, DetailView, FormView, L
 
 from apps.acolhimento import visibilidade
 from apps.acolhimento.visibilidade import eh_lideranca, filtrar_por_pessoa, pessoas_visiveis, ve_toda_base
-from apps.acolhimento import atencao, boas_vindas, conversas_ia, fila_auto, gabinete_avisos, meta_service, numero_whatsapp, painel_equipe, rodizio, template_config, templates_tela
+from apps.acolhimento import atencao, boas_vindas, conversas_ia, convite_whatsapp, fila_auto, gabinete_avisos, meta_service, numero_whatsapp, painel_equipe, rodizio, template_config, templates_tela
 from apps.acolhimento.aguardando_resposta import (
 	DIAS_PESSOA_NOVA,
 	DIAS_RESPONDIDAS,
@@ -749,6 +749,7 @@ class DisparoMensagemMassaView(LoginRequiredMixin, MensagensPermissaoMixin, Form
 		travas_ativas = travas_api_oficial_ativas()
 		audiencia = []
 		total_janela_aberta = 0
+		convite_template = convite_whatsapp.template_configurado()
 		for pessoa in queryset_filtrado:
 			ultima = getattr(pessoa, 'ultima_entrada', None)
 			janela_aberta = bool(ultima and ultima >= limite_janela)
@@ -758,7 +759,12 @@ class DisparoMensagemMassaView(LoginRequiredMixin, MensagensPermissaoMixin, Form
 			else:
 				pode_livre = True
 				total_janela_aberta += int(janela_aberta)
-			audiencia.append({'pessoa': pessoa, 'janela_aberta': janela_aberta, 'pode_livre': pode_livre})
+			# Convite de questionario: fora da janela vai pelo template (se configurado).
+			pode_convite = pode_livre or bool(convite_template and pessoa.iniciou_interacao)
+			audiencia.append({
+				'pessoa': pessoa, 'janela_aberta': janela_aberta, 'pode_livre': pode_livre,
+				'pode_convite': pode_convite,
+			})
 
 		context['busca'] = self.request.GET.get('q', '').strip()
 		context['status_atual'] = self.request.GET.get('status', '').strip()
@@ -777,6 +783,7 @@ class DisparoMensagemMassaView(LoginRequiredMixin, MensagensPermissaoMixin, Form
 		context['total_pessoas_filtradas'] = len(audiencia)
 		context['total_janela_aberta'] = total_janela_aberta
 		context['travas_janela_ativas'] = travas_ativas
+		context['convite_por_template'] = convite_template
 		context['selected_pessoas'] = selected_pessoas
 		context['usa_meta'] = template_config.usando_meta()
 		context['usa_evolution'] = template_config.usando_evolution()
@@ -921,16 +928,12 @@ class DisparoMensagemMassaView(LoginRequiredMixin, MensagensPermissaoMixin, Form
 		messages.success(self.request, f'{len(mensagens)} mensagem(ns) enfileirada(s) com sucesso.')
 		return super().form_valid(form)
 
-	def _texto_convite(self, texto, pessoa, questionario, convite):
+	def _mensagem_convite(self, texto, pessoa, questionario, convite):
+		"""(conteudo, metadata extra): texto livre na janela; fora dela, o template da Meta."""
 		link = self.request.build_absolute_uri(
 			reverse('responder-questionario', kwargs={'token': convite.token})
 		)
-		nome = (pessoa.nome or '').strip() or 'amigo(a)'
-		return (
-			texto.replace('{nome}', nome)
-			.replace('{questionario}', questionario.titulo)
-			.replace('{link}', link)
-		)
+		return convite_whatsapp.montar(pessoa, questionario, link, texto)
 
 	def _enfileirar_questionario(self, form):
 		"""Modo questionario: cada pessoa recebe o proprio link de resposta.
@@ -943,11 +946,20 @@ class DisparoMensagemMassaView(LoginRequiredMixin, MensagensPermissaoMixin, Form
 		pessoas = list(form.cleaned_data['pessoas'])
 		ignoradas = []
 
-		# O convite vai como texto livre: vale a mesma trava do modo livre.
-		janela_fechada = [pessoa for pessoa in pessoas if not pode_enviar_livre(pessoa)]
-		if janela_fechada:
-			ignoradas.append(f'{len(janela_fechada)} com a janela de 24h fechada')
-			pessoas = [pessoa for pessoa in pessoas if pode_enviar_livre(pessoa)]
+		# Dentro da janela vai como texto livre; fora dela, pelo template de convite
+		# (se configurado). Sem opt-in ou sem template, a pessoa fica de fora.
+		bloqueadas = [pessoa for pessoa in pessoas if not convite_whatsapp.pode_enviar(pessoa)]
+		if bloqueadas:
+			janela_fechada = sum(
+				1 for pessoa in bloqueadas
+				if (motivo_bloqueio_livre(pessoa) or ('',))[0] == convite_whatsapp.CODIGO_JANELA_FECHADA
+			)
+			if janela_fechada:
+				dica = ' (configure o template "Convite de questionário")' if template_config.usando_meta() else ''
+				ignoradas.append(f'{janela_fechada} com a janela de 24h fechada{dica}')
+			if len(bloqueadas) > janela_fechada:
+				ignoradas.append(f'{len(bloqueadas) - janela_fechada} que ainda nao responderam a nenhuma mensagem')
+			pessoas = [pessoa for pessoa in pessoas if convite_whatsapp.pode_enviar(pessoa)]
 
 		if eh_questionario_membresia(questionario):
 			participantes = [
@@ -987,23 +999,27 @@ class DisparoMensagemMassaView(LoginRequiredMixin, MensagensPermissaoMixin, Form
 				if pessoa.pk not in pendentes
 			])
 			convites = {**pendentes, **{convite.pessoa_id: convite for convite in novos}}
-			MensagemContato.objects.bulk_create([
-				MensagemContato(
+			mensagens = []
+			por_template = 0
+			for pessoa in pessoas:
+				conteudo, extra = self._mensagem_convite(texto, pessoa, questionario, convites[pessoa.pk])
+				por_template += int(bool(extra))
+				mensagens.append(MensagemContato(
 					pessoa=pessoa,
 					criado_por=self.request.user,
 					canal=MensagemContato.CanalChoices.WHATSAPP,
 					direcao=MensagemContato.DirecaoChoices.SAIDA,
 					status_fila=MensagemContato.StatusFilaChoices.PENDENTE,
 					prioridade=5,
-					conteudo=self._texto_convite(texto, pessoa, questionario, convites[pessoa.pk]),
+					conteudo=conteudo,
 					# Envio em lote: nao conta como resposta na tela "Aguardando resposta".
 					metadata_envio={
 						'origem': ORIGEM_DISPARO_MASSA,
 						'convite_questionario_id': convites[pessoa.pk].pk,
+						**extra,
 					},
-				)
-				for pessoa in pessoas
-			])
+				))
+			MensagemContato.objects.bulk_create(mensagens)
 			InteracaoAcolhimento.objects.bulk_create([
 				InteracaoAcolhimento(
 					pessoa=pessoa,
@@ -1022,6 +1038,8 @@ class DisparoMensagemMassaView(LoginRequiredMixin, MensagensPermissaoMixin, Form
 		)
 		if pendentes:
 			sucesso += f' {len(pendentes)} reaproveitaram o link pendente que ja existia.'
+		if por_template:
+			sucesso += f' {por_template} com a janela de 24h fechada vao pelo template da Meta.'
 		messages.success(self.request, sucesso)
 		if ignoradas:
 			messages.warning(self.request, 'Ficaram de fora: ' + '; '.join(ignoradas) + '.')
@@ -1802,6 +1820,17 @@ class ConfiguracaoTemplatesView(LoginRequiredMixin, SuperAdminPermissaoMixin, Fo
 				or rodizio.VARIAVEIS_AVISO_PADRAO,
 				ensure_ascii=False,
 			),
+			'quest_texto': (
+				template_config.texto_evolution_para(TemplateWhatsapp.Tipo.CONVITE_QUESTIONARIO)
+				or convite_whatsapp.TEXTO_PADRAO
+			),
+			'quest_meta_nome': template_config.meta_nome_para(TemplateWhatsapp.Tipo.CONVITE_QUESTIONARIO),
+			'quest_meta_idioma': template_config.meta_idioma_para(TemplateWhatsapp.Tipo.CONVITE_QUESTIONARIO),
+			'quest_variables': json.dumps(
+				template_config.variaveis_dict_para(TemplateWhatsapp.Tipo.CONVITE_QUESTIONARIO)
+				or convite_whatsapp.VARIAVEIS_PADRAO,
+				ensure_ascii=False,
+			),
 		}
 
 	@staticmethod
@@ -1898,6 +1927,12 @@ class ConfiguracaoTemplatesView(LoginRequiredMixin, SuperAdminPermissaoMixin, Fo
 				'texto_evolution': dados['resp_texto'],
 				'meta_nome': dados['resp_meta_nome'],
 				'meta_idioma': dados['resp_meta_idioma'],
+			},
+			TemplateWhatsapp.Tipo.CONVITE_QUESTIONARIO: {
+				'content_variables': dados['quest_variables'],
+				'texto_evolution': dados['quest_texto'],
+				'meta_nome': dados['quest_meta_nome'],
+				'meta_idioma': dados['quest_meta_idioma'],
 			},
 		}
 		for tipo, defaults in valores.items():
@@ -2606,18 +2641,16 @@ class EnviarConviteWhatsappView(ConversasPessoasPermissaoMixin, View):
 			pk=pk,
 		)
 		pessoa = convite.pessoa
-		bloqueio = motivo_bloqueio_livre(pessoa)
+		bloqueio = convite_whatsapp.motivo_bloqueio(pessoa)
 		if bloqueio:
-			messages.error(request, bloqueio[1])
+			messages.error(request, bloqueio)
 			return redirect_ficha(pessoa.pk, 'questionarios')
 
 		link = request.build_absolute_uri(
 			reverse('responder-questionario', kwargs={'token': convite.token})
 		)
-		conteudo = (
-			f'Ola, {pessoa.nome}! Segue o link para responder o questionario '
-			f'"{convite.questionario.titulo}": {link}'
-		)
+		# Fora da janela de 24h vai pelo template de convite da Meta.
+		conteudo, extra = convite_whatsapp.montar(pessoa, convite.questionario, link)
 		with transaction.atomic():
 			MensagemContato.objects.create(
 				pessoa=pessoa,
@@ -2627,16 +2660,25 @@ class EnviarConviteWhatsappView(ConversasPessoasPermissaoMixin, View):
 				status_fila=MensagemContato.StatusFilaChoices.PENDENTE,
 				prioridade=5,
 				conteudo=conteudo,
+				metadata_envio={'convite_questionario_id': convite.pk, **extra},
 			)
 			InteracaoAcolhimento.objects.create(
 				pessoa=pessoa,
 				tipo=InteracaoAcolhimento.TipoInteracao.TENTATIVA_CONTATO,
 				descricao=(
 					f'Mensagem com link do questionario "{convite.questionario.titulo}" '
-					'enfileirada para envio pelo WhatsApp.'
+					'enfileirada para envio pelo WhatsApp'
+					+ (' (template da Meta, janela de 24h fechada).' if extra else '.')
 				),
 			)
-		messages.success(request, 'Mensagem com o link enfileirada no WhatsApp.')
+		if extra:
+			messages.success(
+				request,
+				'Link enfileirado pelo template da Meta (a janela de 24h estava fechada). '
+				'Quando a pessoa responder, a conversa reabre.',
+			)
+		else:
+			messages.success(request, 'Mensagem com o link enfileirada no WhatsApp.')
 		return redirect_ficha(pessoa.pk, 'questionarios')
 
 

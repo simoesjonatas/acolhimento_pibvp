@@ -57,6 +57,15 @@ _FALLBACK = {
         'meta_idioma': 'META_TEMPLATE_RESPONSAVEL_IDIOMA',
         'meta_variables': '',
     },
+    # Link de questionario fora da janela de 24h: so Meta (template) e texto livre.
+    TemplateWhatsapp.Tipo.CONVITE_QUESTIONARIO: {
+        'sid': '',
+        'variables': '',
+        'texto_evolution': '',
+        'meta_nome': 'META_TEMPLATE_CONVITE_QUESTIONARIO_NOME',
+        'meta_idioma': 'META_TEMPLATE_CONVITE_QUESTIONARIO_IDIOMA',
+        'meta_variables': '',
+    },
 }
 
 PROVIDER_META = 'meta'
