@@ -799,9 +799,9 @@ class RespostaPergunta(models.Model):
 class TemplateWhatsapp(models.Model):
 	"""Configuracao das mensagens padrao do WhatsApp, editavel pela aplicacao.
 
-	Na Twilio, guarda o Content Template SID e suas variaveis. Na API oficial da
-	Meta, guarda o nome e o idioma do template aprovado (as variaveis sao as
-	mesmas da Twilio). No Evolution, guarda o texto simples equivalente. Quando
+	Na API oficial da Meta, guarda o nome, o idioma e as variaveis do template
+	aprovado (`content_sid` e legado da Twilio, removida em 2026-12, e nao e mais
+	usado). No Evolution, guarda o texto simples equivalente. Quando
 	preenchido, sobrescreve o valor do .env (settings); vazio => usa o .env.
 	Os valores de `tipo` batem com metadata_envio['tipo_template'] das mensagens.
 	"""

@@ -1,10 +1,9 @@
-"""Gateway de WhatsApp: escolhe o provider (Meta, Twilio ou Evolution) em runtime.
+"""Gateway de WhatsApp: escolhe o provider (Meta ou Evolution) em runtime.
 
-Ponto unico usado pelo processador da fila (`fila_processor.py`). Mantem o
-comportamento do Twilio identico ao anterior; WHATSAPP_PROVIDER=meta fala direto
-com a API oficial (Cloud API) e segue as mesmas regras de opt-in/janela/template;
-quando WHATSAPP_PROVIDER=evolution, envia texto simples (modo Baileys) e ignora
-essas regras (que sao especificas da WhatsApp Business API).
+Ponto unico usado pelo processador da fila (`fila_processor.py`). WHATSAPP_PROVIDER=meta
+(padrao) fala direto com a API oficial (Cloud API) e segue as regras de
+opt-in/janela/template; WHATSAPP_PROVIDER=evolution envia texto simples (modo
+Baileys) e ignora essas regras (que sao especificas da WhatsApp Business API).
 """
 from __future__ import annotations
 
@@ -18,7 +17,6 @@ from apps.acolhimento import (
     mensagem_variacao,
     meta_service,
     template_config,
-    twilio_service,
 )
 from apps.acolhimento.models import ConfiguracaoProcessamentoFila, MensagemContato, TemplateWhatsapp
 from apps.acolhimento import whatsapp_rules
@@ -29,7 +27,7 @@ class WhatsAppSendError(RuntimeError):
 
 
 def provider() -> str:
-    return (getattr(settings, 'WHATSAPP_PROVIDER', 'twilio') or 'twilio').strip().lower()
+    return template_config.provider()
 
 
 def usando_evolution() -> bool:
@@ -37,16 +35,12 @@ def usando_evolution() -> bool:
 
 
 def usando_meta() -> bool:
-    return provider() == 'meta'
+    return not usando_evolution()
 
 
 def provider_key() -> str:
     """Chave usada em metadata_envio para guardar o resultado/erro do provider."""
-    if usando_evolution():
-        return 'evolution'
-    if usando_meta():
-        return 'meta'
-    return 'twilio'
+    return 'evolution' if usando_evolution() else 'meta'
 
 
 def motivo_bloqueio_mensagem(mensagem: MensagemContato):
@@ -135,42 +129,6 @@ def _enviar_evolution(mensagem: MensagemContato, destino: str) -> dict[str, Any]
     }
 
 
-def _enviar_twilio(mensagem: MensagemContato, destino: str) -> dict[str, Any]:
-    template_cfg = dict((mensagem.metadata_envio or {}).get('twilio_template') or {})
-    content_sid = (template_cfg.get('content_sid') or '').strip()
-    content_variables = (template_cfg.get('content_variables') or '').strip() if template_cfg else None
-
-    try:
-        if content_sid:
-            resultado = twilio_service.send_whatsapp_message(
-                to_phone=destino,
-                content_sid=content_sid,
-                content_variables=content_variables,
-            )
-        else:
-            resultado = twilio_service.send_whatsapp_message(to_phone=destino, body=mensagem.conteudo)
-    except twilio_service.TwilioWhatsAppError as exc:
-        raise WhatsAppSendError(str(exc)) from exc
-
-    status = (resultado.get('status') or '').lower()
-    if status in {'queued', 'accepted', 'sending'}:
-        status_fila = MensagemContato.StatusFilaChoices.PROCESSANDO
-        enviada_em = None
-    else:
-        status_fila = MensagemContato.StatusFilaChoices.ENVIADA
-        enviada_em = timezone.now()
-
-    return {
-        'provider': 'twilio',
-        'status_fila': status_fila,
-        'enviada_em': enviada_em,
-        'referencia_externa': resultado.get('sid', '') or '',
-        'status_label': status or 'desconhecido',
-        'metadata_key': 'twilio',
-        'metadata_value': resultado,
-    }
-
-
 _TIPOS_TEMPLATE_CONFIGURAVEIS = {
     TemplateWhatsapp.Tipo.PRIMEIRO_CONTATO,
     TemplateWhatsapp.Tipo.CONTINUAR,
@@ -182,7 +140,7 @@ def _template_meta_para(mensagem: MensagemContato) -> dict[str, Any]:
 
     Prioridade: o que foi gravado na mensagem ao enfileirar (`meta_template`). Se a
     mensagem e de um fluxo configuravel (opt-in / continuar) mas foi enfileirada em
-    outro provider (ex.: migracao Twilio -> Meta com fila pendente), resolve o
+    outro provider (ex.: troca Evolution -> Meta com fila pendente), resolve o
     template na hora pela configuracao atual.
     """
     metadata = dict(mensagem.metadata_envio or {})
@@ -263,6 +221,4 @@ def enviar(mensagem: MensagemContato, destino: str) -> dict[str, Any]:
     """
     if usando_evolution():
         return _enviar_evolution(mensagem, destino)
-    if usando_meta():
-        return _enviar_meta(mensagem, destino)
-    return _enviar_twilio(mensagem, destino)
+    return _enviar_meta(mensagem, destino)

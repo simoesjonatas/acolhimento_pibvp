@@ -501,28 +501,6 @@ class BloqueioWhatsappOptInTests(TestCase):
 		self.assertEqual(resultado['falha'], 0)
 		self.assertEqual(mensagem.status_fila, MensagemContato.StatusFilaChoices.PENDENTE)
 
-	def test_webhook_resposta_libera_envio_whatsapp_para_pessoa_existente(self):
-		resp = self.client.post(
-			reverse('mensagens-webhook-twilio-inbound'),
-			{
-				'From': 'whatsapp:+5531955554444',
-				'MessageSid': 'SM123',
-				'Body': 'Pode me mandar mensagem.',
-			},
-		)
-
-		self.assertEqual(resp.status_code, 200)
-		self.pessoa.refresh_from_db()
-		self.assertTrue(self.pessoa.iniciou_interacao)
-		self.assertEqual(self.pessoa.status, PrimeiroContato.StatusAcolhimento.EM_ACOMPANHAMENTO)
-		self.assertTrue(
-			self.pessoa.interacoes.filter(
-				tipo=InteracaoAcolhimento.TipoInteracao.RESPOSTA_RECEBIDA,
-				descricao__icontains='liberou',
-			).exists()
-		)
-
-
 class BoasVindasEvolutionTests(TestCase):
 	def setUp(self):
 		self.user = get_user_model().objects.create_user('equipe_evolution', password='x', is_staff=True)
@@ -536,7 +514,7 @@ class BoasVindasEvolutionTests(TestCase):
 			status=PrimeiroContato.StatusAcolhimento.PRIMEIRO_CONTATO,
 		)
 
-	@override_settings(WHATSAPP_PROVIDER='evolution', TWILIO_TEMPLATE_OPT_IN_SID='', EVOLUTION_TEXTO_OPTIN='')
+	@override_settings(WHATSAPP_PROVIDER='evolution', META_TEMPLATE_OPT_IN_NOME='', EVOLUTION_TEXTO_OPTIN='')
 	def test_dashboard_enfileira_boas_vindas_evolution_sem_sid(self):
 		TemplateWhatsapp.objects.create(
 			tipo=TemplateWhatsapp.Tipo.PRIMEIRO_CONTATO,
@@ -555,7 +533,7 @@ class BoasVindasEvolutionTests(TestCase):
 		self.pessoa.refresh_from_db()
 		self.assertEqual(self.pessoa.status, PrimeiroContato.StatusAcolhimento.ROBO)
 
-	@override_settings(WHATSAPP_PROVIDER='evolution', TWILIO_TEMPLATE_OPT_IN_SID='', EVOLUTION_TEXTO_OPTIN='')
+	@override_settings(WHATSAPP_PROVIDER='evolution', META_TEMPLATE_OPT_IN_NOME='', EVOLUTION_TEXTO_OPTIN='')
 	def test_dashboard_exige_texto_evolution(self):
 		resp = self.client.post(reverse('dashboard'), {'action': 'disparar_template_opt_in'})
 		self.assertEqual(resp.status_code, 302)
@@ -1456,7 +1434,7 @@ class JanelaWhatsappTests(TestCase):
 			).exists()
 		)
 
-	@override_settings(TWILIO_TEMPLATE_CONTINUAR_SID='HXtestecontinuar')
+	@override_settings(META_TEMPLATE_CONTINUAR_NOME='continuar_teste')
 	def test_enviar_template_continuar_enfileira(self):
 		resp = self.client.post(reverse('pessoas-template-continuar', args=[self.pessoa.pk]))
 		self.assertEqual(resp.status_code, 302)
@@ -1466,7 +1444,7 @@ class JanelaWhatsappTests(TestCase):
 		self.assertIsNotNone(mensagem)
 		self.assertEqual(mensagem.metadata_envio.get('tipo_template'), 'continuar_conversa')
 
-	@override_settings(WHATSAPP_PROVIDER='evolution', TWILIO_TEMPLATE_CONTINUAR_SID='', EVOLUTION_TEXTO_CONTINUAR='')
+	@override_settings(WHATSAPP_PROVIDER='evolution', META_TEMPLATE_CONTINUAR_NOME='', EVOLUTION_TEXTO_CONTINUAR='')
 	def test_enviar_continuar_evolution_sem_sid_usa_texto_configurado(self):
 		TemplateWhatsapp.objects.create(
 			tipo=TemplateWhatsapp.Tipo.CONTINUAR,
@@ -1492,7 +1470,7 @@ class JanelaWhatsappTests(TestCase):
 			metadata_envio__tipo_template='continuar_conversa',
 		)
 
-	@override_settings(TWILIO_TEMPLATE_CONTINUAR_SID='HXtestecontinuar')
+	@override_settings(META_TEMPLATE_CONTINUAR_NOME='continuar_teste')
 	def test_template_continuar_bloqueia_reenvio_em_24h(self):
 		from apps.acolhimento.whatsapp_rules import pode_enviar_template_continuar
 		url = reverse('pessoas-template-continuar', args=[self.pessoa.pk])
@@ -1504,7 +1482,7 @@ class JanelaWhatsappTests(TestCase):
 		self.assertEqual(resp.status_code, 302)
 		self.assertEqual(self._templates_continuar().count(), 1)
 
-	@override_settings(TWILIO_TEMPLATE_CONTINUAR_SID='HXtestecontinuar')
+	@override_settings(META_TEMPLATE_CONTINUAR_NOME='continuar_teste')
 	def test_template_continuar_liberado_apos_24h(self):
 		from apps.acolhimento.whatsapp_rules import pode_enviar_template_continuar
 		url = reverse('pessoas-template-continuar', args=[self.pessoa.pk])
@@ -1528,13 +1506,13 @@ class JanelaWhatsappTests(TestCase):
 		)
 		self.assertTrue(pode_enviar_template_continuar(self.pessoa))
 
-	@override_settings(STORAGES=SIMPLE_STATIC_STORAGES, TWILIO_TEMPLATE_CONTINUAR_SID='HXtestecontinuar')
+	@override_settings(STORAGES=SIMPLE_STATIC_STORAGES, META_TEMPLATE_CONTINUAR_NOME='continuar_teste')
 	def test_tela_mostra_botao_quando_pode_enviar_template(self):
 		resp = self.client.get(reverse('pessoas-mensagens', args=[self.pessoa.pk]))
 		self.assertEqual(resp.status_code, 200)
 		self.assertContains(resp, 'Enviar template de continuacao')
 
-	@override_settings(STORAGES=SIMPLE_STATIC_STORAGES, TWILIO_TEMPLATE_CONTINUAR_SID='HXtestecontinuar')
+	@override_settings(STORAGES=SIMPLE_STATIC_STORAGES, META_TEMPLATE_CONTINUAR_NOME='continuar_teste')
 	def test_tela_mostra_espera_apos_enviar_template(self):
 		MensagemContato.objects.create(
 			pessoa=self.pessoa,
@@ -1592,7 +1570,7 @@ class PermissaoConversaTests(TestCase):
 			).exists()
 		)
 
-	@override_settings(TWILIO_TEMPLATE_CONTINUAR_SID='HXtestecontinuar')
+	@override_settings(META_TEMPLATE_CONTINUAR_NOME='continuar_teste')
 	def test_operador_envia_template_continuar(self):
 		self.client.force_login(self.operador)
 		resp = self.client.post(reverse('pessoas-template-continuar', args=[self.pessoa.pk]))
@@ -1660,36 +1638,6 @@ class DisparoMassaTests(TestCase):
 		self.assertEqual(self._saidas(self.pessoa_aberta).count(), 1)
 		self.assertEqual(self._saidas(self.pessoa_fechada).count(), 0)
 
-	def test_modo_template_envia_para_todos_mesmo_com_janela_fechada(self):
-		resp = self.client.post(
-			reverse('mensagens-disparo-massa'),
-			{
-				'modo': 'template',
-				'content_sid': 'HXabc123',
-				'pessoas': [self.pessoa_aberta.pk, self.pessoa_fechada.pk],
-			},
-		)
-		self.assertEqual(resp.status_code, 302)
-		for pessoa in (self.pessoa_aberta, self.pessoa_fechada):
-			mensagem = self._saidas(pessoa).first()
-			self.assertIsNotNone(mensagem)
-			self.assertEqual(mensagem.metadata_envio['tipo_template'], 'marketing_massa')
-			self.assertEqual(mensagem.metadata_envio['twilio_template']['content_sid'], 'HXabc123')
-
-	def test_modo_template_personaliza_nome_por_pessoa(self):
-		resp = self.client.post(
-			reverse('mensagens-disparo-massa'),
-			{
-				'modo': 'template',
-				'content_sid': 'HXabc123',
-				'content_variables': '{"1": "{nome}"}',
-				'pessoas': [self.pessoa_aberta.pk],
-			},
-		)
-		self.assertEqual(resp.status_code, 302)
-		mensagem = self._saidas(self.pessoa_aberta).first()
-		self.assertIn('Ana Aberta', mensagem.metadata_envio['twilio_template']['content_variables'])
-
 	@override_settings(STORAGES=SIMPLE_STATIC_STORAGES)
 	def test_modo_template_exige_content_sid(self):
 		resp = self.client.post(
@@ -1713,10 +1661,10 @@ class DisparoMassaTests(TestCase):
 			canal=MensagemContato.CanalChoices.WHATSAPP,
 			direcao=MensagemContato.DirecaoChoices.SAIDA,
 			status_fila=MensagemContato.StatusFilaChoices.PENDENTE,
-			conteudo='[Template] HXabc123',
+			conteudo='[Template] convite_evento',
 			metadata_envio={
 				'tipo_template': 'marketing_massa',
-				'twilio_template': {'content_sid': 'HXabc123', 'content_variables': ''},
+				'meta_template': {'nome': 'convite_evento', 'idioma': 'pt_BR', 'parametros': {}},
 			},
 		)
 		resultado = processar_fila_mensagens(limit=5, dry_run=True)
@@ -1799,7 +1747,7 @@ class JanelaAbertaFiltroTests(TestCase):
 
 
 class ConfiguracaoTemplatesTests(TestCase):
-	"""Tela de configuracao dos templates padrao da Twilio (somente superusuario)."""
+	"""Tela de configuracao dos templates do WhatsApp (somente superusuario)."""
 
 	def setUp(self):
 		self.super = get_user_model().objects.create_superuser('super_cfg', 'super_cfg@ex.com', 'x')
@@ -1822,10 +1770,10 @@ class ConfiguracaoTemplatesTests(TestCase):
 		from apps.acolhimento import template_config
 		self.client.force_login(self.super)
 		resp = self.client.post(self.url, {
-			'opt_in_sid': 'HXoptinNOVO',
+			'opt_in_meta_nome': 'boas_vindas_novo',
 			'opt_in_variables': '{"2": "abc"}',
 			'opt_in_texto_evolution': 'Boas-vindas {nome}',
-			'continuar_sid': 'HXcontinuarNOVO',
+			'continuar_meta_nome': 'continuar_novo',
 			'continuar_variables': '{}',
 			'continuar_texto_evolution': 'Continuar {nome}',
 		})
@@ -1833,24 +1781,24 @@ class ConfiguracaoTemplatesTests(TestCase):
 		# Primeiro contato, continuar, os dois avisos do gabinete, o aviso do rodizio e o
 		# convite de questionario.
 		self.assertEqual(TemplateWhatsapp.objects.count(), 6)
-		self.assertEqual(template_config.opt_in_sid(), 'HXoptinNOVO')
-		self.assertEqual(template_config.continuar_sid(), 'HXcontinuarNOVO')
+		self.assertEqual(template_config.opt_in_meta_nome(), 'boas_vindas_novo')
+		self.assertEqual(template_config.continuar_meta_nome(), 'continuar_novo')
+		self.assertEqual(template_config.opt_in_variables(), '{"2": "abc"}')
 		self.assertEqual(template_config.opt_in_texto_evolution(), 'Boas-vindas {nome}')
 		self.assertEqual(template_config.continuar_texto_evolution(), 'Continuar {nome}')
 
-	@override_settings(TWILIO_TEMPLATE_CONTINUAR_SID='HXvemdoenv')
+	@override_settings(META_TEMPLATE_CONTINUAR_NOME='continuar_do_env')
 	def test_fallback_env_quando_sem_config(self):
 		from apps.acolhimento import template_config
 		self.assertFalse(TemplateWhatsapp.objects.filter(tipo=TemplateWhatsapp.Tipo.CONTINUAR).exists())
-		self.assertEqual(template_config.continuar_sid(), 'HXvemdoenv')
+		self.assertEqual(template_config.continuar_meta_nome(), 'continuar_do_env')
 
 	@override_settings(STORAGES=SIMPLE_STATIC_STORAGES)
-	def test_sid_invalido_rejeitado(self):
+	def test_nome_de_template_invalido_rejeitado(self):
 		self.client.force_login(self.super)
 		resp = self.client.post(self.url, {
-			'opt_in_sid': 'ZZinvalido',
+			'opt_in_meta_nome': 'Nome Invalido!',
 			'opt_in_variables': '{}',
-			'continuar_sid': '',
 			'continuar_variables': '{}',
 		})
 		self.assertEqual(resp.status_code, 200)
@@ -1860,9 +1808,8 @@ class ConfiguracaoTemplatesTests(TestCase):
 	def test_variables_json_invalido_rejeitado(self):
 		self.client.force_login(self.super)
 		resp = self.client.post(self.url, {
-			'opt_in_sid': 'HXok',
+			'opt_in_meta_nome': 'boas_vindas',
 			'opt_in_variables': 'nao-e-json',
-			'continuar_sid': '',
 			'continuar_variables': '{}',
 		})
 		self.assertEqual(resp.status_code, 200)
@@ -1870,8 +1817,8 @@ class ConfiguracaoTemplatesTests(TestCase):
 
 	@override_settings(
 		STORAGES=SIMPLE_STATIC_STORAGES,
-		TWILIO_TEMPLATE_OPT_IN_VARIABLES='{}}',
-		TWILIO_TEMPLATE_CONTINUAR_VARIABLES='{}}',
+		META_TEMPLATE_OPT_IN_VARIABLES='{}}',
+		META_TEMPLATE_CONTINUAR_VARIABLES='{}}',
 	)
 	def test_variables_quebrado_no_env_nao_trava_a_tela(self):
 		"""JSON quebrado no .env nao pode impedir de salvar o texto da mensagem.
@@ -1886,17 +1833,15 @@ class ConfiguracaoTemplatesTests(TestCase):
 
 		self.client.force_login(self.super)
 		resp = self.client.post(self.url, {
-			'opt_in_sid': template_config.opt_in_sid(),
 			'opt_in_variables': template_config.opt_in_variables(),
 			'opt_in_texto_evolution': 'Ola {nome}! Graca e Paz!',
-			'continuar_sid': template_config.continuar_sid(),
 			'continuar_variables': template_config.continuar_variables(),
 			'continuar_texto_evolution': 'Continuar {nome}',
 		})
 		self.assertEqual(resp.status_code, 302)
 		self.assertEqual(template_config.opt_in_texto_evolution(), 'Ola {nome}! Graca e Paz!')
 
-	@override_settings(TWILIO_TEMPLATE_OPT_IN_VARIABLES='{"2": "abc"}')
+	@override_settings(META_TEMPLATE_OPT_IN_VARIABLES='{"2": "abc"}')
 	def test_variables_valido_no_env_e_preservado(self):
 		from apps.acolhimento import template_config
 		self.assertEqual(template_config.opt_in_variables(), '{"2": "abc"}')
@@ -2409,12 +2354,12 @@ class FilaConfiabilidadeTests(TestCase):
 		# Mensagem de opt-in (nao bloqueada) chega ao envio; o gateway e mockado.
 		msg = self._msg_pendente(metadata_envio={'tipo_template': 'primeiro_contato_opt_in'})
 		envelope = {
-			'provider': 'twilio',
+			'provider': 'meta',
 			'status_fila': MensagemContato.StatusFilaChoices.ENVIADA,
 			'enviada_em': timezone.now(),
 			'referencia_externa': 'SMFAKE',
 			'status_label': 'sent',
-			'metadata_key': 'twilio',
+			'metadata_key': 'meta',
 			'metadata_value': {'sid': 'SMFAKE'},
 		}
 		with patch('apps.acolhimento.whatsapp_gateway.enviar', return_value=envelope) as mock_enviar:
@@ -2509,8 +2454,9 @@ class VariacaoMensagemTests(TestCase):
 		self.assertGreater(len(saudacoes), 1)
 
 
+@override_settings(WHATSAPP_PROVIDER='evolution')
 class EscalonamentoAgendamentoTests(TestCase):
-	"""Staggering: o disparo em massa distribui `agendada_para` no tempo."""
+	"""Staggering (so no modo Evolution): o disparo em massa distribui `agendada_para` no tempo."""
 
 	def setUp(self):
 		self.pessoa = _pessoa(telefone='31999990001')

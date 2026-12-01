@@ -1,7 +1,7 @@
 """Webhook da WhatsApp Cloud API (API oficial da Meta): entrada + status de entrega.
 
-Equivalente aos webhooks da Twilio (`TwilioInboundWebhookView` / `TwilioStatusWebhookView`)
-e do Evolution (`EvolutionWebhookView`), no formato do Graph API:
+Recebe as mensagens e os status de entrega da Meta (o modo Evolution tem o
+proprio webhook, `EvolutionWebhookView`), no formato do Graph API:
 
   GET  -> verificacao do webhook (hub.mode / hub.verify_token / hub.challenge)
   POST -> {"object": "whatsapp_business_account", "entry": [{"changes": [{"field": "messages",

@@ -78,10 +78,10 @@ variavel sobe nesse modo. Nele valem as travas de opt-in e da janela de 24h
 o template de continuacao) e a fila envia sem atrasos artificiais. Configuracao
 e detalhes em [`docs/meta-cloud-api.md`](docs/meta-cloud-api.md).
 
-Twilio (`twilio`) e Evolution (`evolution`, WhatsApp Web) continuam disponiveis.
-So no modo Evolution as travas ficam desligadas e a fila aplica o ritmo
-anti-bloqueio (escalonamento, pausa entre envios, "digitando..." e variacao de
-texto). Os testes rodam em `twilio` por padrao.
+Evolution (`evolution`, WhatsApp Web) continua disponivel. So nesse modo as
+travas ficam desligadas e a fila aplica o ritmo anti-bloqueio (escalonamento,
+pausa entre envios, "digitando..." e variacao de texto). A Twilio foi removida
+em 2026-12. Os testes rodam no modo Meta, sem acesso a rede da Meta.
 
 ### Evolution API separado (opcional, `WHATSAPP_PROVIDER=evolution`)
 
@@ -153,16 +153,7 @@ Principais variáveis usadas pelo projeto:
 - `POSTGRES_PASSWORD`
 - `POSTGRES_HOST`
 - `POSTGRES_PORT`
-- `TWILIO_ENABLED`
-- `TWILIO_ACCOUNT_SID`
-- `TWILIO_AUTH_TOKEN`
-- `TWILIO_WHATSAPP_FROM`
-- `TWILIO_STATUS_CALLBACK_URL` (opcional em local; use uma URL pública real para webhooks)
-- `TWILIO_TEMPLATE_OPT_IN_SID` (Content SID do template aprovado)
-- `TWILIO_TEMPLATE_OPT_IN_VARIABLES` (JSON string com variáveis do template)
-- `TWILIO_TEMPLATE_CONTINUAR_SID` (Content SID do template aprovado para continuar conversa)
-- `TWILIO_TEMPLATE_CONTINUAR_VARIABLES` (JSON string com variáveis do template de continuação)
-- `WHATSAPP_PROVIDER` (`meta` — padrao —, `twilio` ou `evolution`)
+- `WHATSAPP_PROVIDER` (`meta` — padrao — ou `evolution`)
 - `META_WA_PHONE_NUMBER_ID`, `META_WA_BUSINESS_ACCOUNT_ID`, `META_WA_ACCESS_TOKEN`, `META_WA_APP_SECRET`, `META_WA_VERIFY_TOKEN` (API oficial da Meta; ver `docs/meta-cloud-api.md`)
 - `META_TEMPLATE_OPT_IN_NOME` / `META_TEMPLATE_OPT_IN_IDIOMA` / `META_TEMPLATE_OPT_IN_VARIABLES` (template aprovado de primeiro contato)
 - `META_TEMPLATE_CONTINUAR_NOME` / `META_TEMPLATE_CONTINUAR_IDIOMA` / `META_TEMPLATE_CONTINUAR_VARIABLES` (template aprovado de continuacao)

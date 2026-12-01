@@ -1,6 +1,6 @@
 """Envio de WhatsApp pela Cloud API (API oficial da Meta / Graph API).
 
-Terceiro provider ao lado de `twilio_service.py` e `evolution_service.py`. Fala
+Provider principal, ao lado de `evolution_service.py`. Fala
 direto com o Graph API usando apenas a stdlib (urllib), sem novas dependencias.
 
 Dois tipos de envio:

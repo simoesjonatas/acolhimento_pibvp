@@ -83,8 +83,8 @@ class ExecucaoProcessamentoFilaAdmin(admin.ModelAdmin):
 
 @admin.register(TemplateWhatsapp)
 class TemplateWhatsappAdmin(admin.ModelAdmin):
-	list_display = ('tipo', 'content_sid', 'atualizado_em', 'atualizado_por')
-	search_fields = ('tipo', 'content_sid', 'texto_evolution')
+	list_display = ('tipo', 'meta_nome', 'atualizado_em', 'atualizado_por')
+	search_fields = ('tipo', 'meta_nome', 'texto_evolution')
 	readonly_fields = ('atualizado_em',)
 
 

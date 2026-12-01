@@ -42,7 +42,7 @@ CARTOES = [
         'titulo': 'Boas-vindas (primeiro contato)',
         'descricao': 'Abre a conversa com quem está em Primeiro contato: botão "Disparar boas-vindas" e envio automático do painel.',
         'texto_rotulo': 'Mensagem de boas-vindas no WhatsApp', 'texto_so_evolution': True,
-        'marcadores': ['nome'], 'nome_vai_na_1': True, 'tem_sid': True,
+        'marcadores': ['nome'], 'nome_vai_na_1': True,
         'exemplo_nome': 'boas_vindas_pibvp',
     },
     {
@@ -50,7 +50,7 @@ CARTOES = [
         'titulo': 'Continuar conversa',
         'descricao': 'Reabre a janela de 24h quando a pessoa parou de responder (botão na conversa).',
         'texto_rotulo': 'Mensagem de continuacao no WhatsApp', 'texto_so_evolution': True,
-        'marcadores': ['nome'], 'nome_vai_na_1': True, 'tem_sid': True,
+        'marcadores': ['nome'], 'nome_vai_na_1': True,
         'exemplo_nome': 'continuar_conversa_pibvp',
     },
     {
@@ -58,7 +58,7 @@ CARTOES = [
         'titulo': 'Gabinete agendado — para a pessoa',
         'descricao': 'Confirmação ao agendar um gabinete. Com a janela de 24h aberta sai o texto livre; fechada, só pelo template.',
         'texto_rotulo': 'Mensagem (texto livre)', 'texto_so_evolution': False,
-        'marcadores': ['nome', 'data', 'hora', 'pastor'], 'nome_vai_na_1': False, 'tem_sid': False,
+        'marcadores': ['nome', 'data', 'hora', 'pastor'], 'nome_vai_na_1': False,
         'exemplo_nome': 'gabinete_agendado_pessoa',
     },
     {
@@ -66,7 +66,7 @@ CARTOES = [
         'titulo': 'Gabinete agendado — aviso ao pastor',
         'descricao': 'Vai para o telefone do perfil do pastor. Sem template, o texto só chega se o pastor escreveu para o número nas últimas 24h.',
         'texto_rotulo': 'Mensagem (texto livre)', 'texto_so_evolution': False,
-        'marcadores': ['pessoa', 'data', 'hora', 'pastor'], 'nome_vai_na_1': False, 'tem_sid': False,
+        'marcadores': ['pessoa', 'data', 'hora', 'pastor'], 'nome_vai_na_1': False,
         'exemplo_nome': 'gabinete_agendado_pastor',
     },
     {
@@ -74,7 +74,7 @@ CARTOES = [
         'titulo': 'Rodízio — aviso ao responsável',
         'descricao': 'Vai para o telefone do perfil de quem recebeu a pessoa pelo rodízio. Sem template, só chega se o voluntário escreveu para o número nas últimas 24h.',
         'texto_rotulo': 'Mensagem (texto livre)', 'texto_so_evolution': False,
-        'marcadores': ['voluntario', 'pessoa', 'link'], 'nome_vai_na_1': False, 'tem_sid': False,
+        'marcadores': ['voluntario', 'pessoa', 'link'], 'nome_vai_na_1': False,
         'exemplo_nome': 'nova_pessoa_atribuida',
     },
     {
@@ -82,7 +82,7 @@ CARTOES = [
         'titulo': 'Convite de questionário',
         'descricao': 'Link do questionário (botão "Enviar por WhatsApp" na ficha e disparo em massa). Com a janela de 24h aberta sai o texto livre; fechada, só pelo template.',
         'texto_rotulo': 'Mensagem (texto livre)', 'texto_so_evolution': False,
-        'marcadores': ['nome', 'questionario', 'link'], 'nome_vai_na_1': False, 'tem_sid': False,
+        'marcadores': ['nome', 'questionario', 'link'], 'nome_vai_na_1': False,
         'exemplo_nome': 'convite_questionario',
     },
 ]
@@ -103,12 +103,11 @@ def _campos(slug):
         'nome': f'{slug}_meta_nome',
         'idioma': f'{slug}_meta_idioma',
         'variables': f'{slug}_variables',
-        'sid': f'{slug}_sid',
         'texto': _CAMPO_TEXTO[slug],
     }
 
 
-def montar_abas(form, *, usa_meta, usa_twilio, usa_evolution, configs, env=None):
+def montar_abas(form, *, usa_meta, usa_evolution, configs, env=None):
     """Lista de abas, cada uma com seus cartoes ja ligados aos campos do formulario."""
     por_aba = {slug: {'slug': slug, 'rotulo': rotulo, 'rotulo_curto': curto, 'cartoes': [], 'erros': False}
                for slug, rotulo, curto in ABAS}
@@ -120,10 +119,7 @@ def montar_abas(form, *, usa_meta, usa_twilio, usa_evolution, configs, env=None)
             **definicao,
             'campos': campos,
             'mostra_meta': usa_meta or erro.get('nome') or erro.get('idioma'),
-            'mostra_sid': definicao['tem_sid'] and (usa_twilio or erro.get('sid')),
-            'mostra_variaveis': (
-                usa_meta or (definicao['tem_sid'] and usa_twilio) or erro.get('variables')
-            ),
+            'mostra_variaveis': usa_meta or erro.get('variables'),
             'variaveis_com_erro': erro.get('variables'),
             'mostra_texto': (not definicao['texto_so_evolution']) or usa_evolution or erro.get('texto'),
             'config': configs.get(definicao['tipo']),

@@ -12,8 +12,6 @@
             <p>Ligue cada mensagem do sistema ao template aprovado no painel da Meta. O status e a prévia de cada uma aparecem no cartão.</p>
             {% elif usa_evolution %}
             <p>Configure os textos simples usados pela conexao direta do WhatsApp. Deixe um campo vazio para usar o valor padrao do ambiente.</p>
-            {% else %}
-            <p>Configure os templates da Twilio (Content Template SID e variaveis). Deixe um campo vazio para usar o valor padrao do ambiente.</p>
             {% endif %}
             {# Campos dos outros providers seguem no formulario como hidden: trocar de provider nao apaga nada. #}
         </div>
@@ -26,10 +24,6 @@
     {% if usa_evolution %}
     <div class="config-alert">
         <strong>Conexao direta ativa</strong>: boas-vindas e continuacao usam os textos desta tela.
-    </div>
-    {% elif not usa_meta and not twilio_habilitado %}
-    <div class="config-alert">
-        <strong>Twilio desativado</strong> (TWILIO_ENABLED=false): o envio real fica pausado, mas voce ja pode configurar os templates aqui.
     </div>
     {% endif %}
 
@@ -87,17 +81,6 @@
                         </div>
                         {% else %}{{ c.nome.as_hidden }}{{ c.idioma.as_hidden }}{% endif %}
 
-                        {% if c.sid %}
-                        {% if cartao.mostra_sid %}
-                        <p class="builder-field">
-                            <label for="{{ c.sid.id_for_label }}">Content Template SID</label>
-                            {{ c.sid }}
-                            {% if cartao.env.sid %}<small class="table-muted-text">Padrao do .env: <code>{{ cartao.env.sid }}</code></small>
-                            {% else %}<small class="table-muted-text">Sem padrao no .env — defina o SID aqui.</small>{% endif %}
-                            {% if c.sid.errors %}<span class="form-errors">{{ c.sid.errors.0 }}</span>{% endif %}
-                        </p>
-                        {% else %}{{ c.sid.as_hidden }}{% endif %}
-                        {% endif %}
 
                         {% if usa_meta %}
                         <div class="tpl-previa" data-previa hidden>

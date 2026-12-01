@@ -62,8 +62,6 @@ from apps.acolhimento.views import (
     RegistroGabineteCreateView,
     RelatorioPessoasView,
     RespostaConviteDetailView,
-    TwilioInboundWebhookView,
-    TwilioStatusWebhookView,
 )
 
 urlpatterns = [
@@ -89,8 +87,6 @@ urlpatterns = [
     path('configuracoes/como-conheceu/opcao/<int:pk>/ativar/', OpcaoComoConheceuToggleView.as_view(), name='como-conheceu-opcao-ativar'),
     path('configuracoes/como-conheceu/opcao/<int:pk>/excluir/', OpcaoComoConheceuDeleteView.as_view(), name='como-conheceu-opcao-excluir'),
     path('configuracoes/como-conheceu/opcao/<int:pk>/mover/', OpcaoComoConheceuMoverView.as_view(), name='como-conheceu-opcao-mover'),
-    path('mensagens/webhook/twilio-status/', TwilioStatusWebhookView.as_view(), name='mensagens-webhook-twilio-status'),
-    path('mensagens/webhook/twilio-inbound/', TwilioInboundWebhookView.as_view(), name='mensagens-webhook-twilio-inbound'),
     path('mensagens/webhook/evolution/', EvolutionWebhookView.as_view(), name='mensagens-webhook-evolution'),
     path('mensagens/webhook/meta/', MetaWebhookView.as_view(), name='mensagens-webhook-meta'),
     path('mensagens/<int:pk>/excluir/', MensagemContatoExcluirView.as_view(), name='mensagens-excluir'),

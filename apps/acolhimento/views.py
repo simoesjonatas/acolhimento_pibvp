@@ -744,7 +744,7 @@ class DisparoMensagemMassaView(LoginRequiredMixin, MensagensPermissaoMixin, Form
 			]
 
 		# Status da janela de 24h por pessoa (sem N+1: usa a anotacao ultima_entrada).
-		# Travas de opt-in/janela so na API oficial (Meta/Twilio) — ver whatsapp_rules.py.
+		# Travas de opt-in/janela so na API oficial da Meta — ver whatsapp_rules.py.
 		limite_janela = timezone.now() - timedelta(hours=JANELA_ATENDIMENTO_HORAS)
 		travas_ativas = travas_api_oficial_ativas()
 		audiencia = []
@@ -798,8 +798,8 @@ class DisparoMensagemMassaView(LoginRequiredMixin, MensagensPermissaoMixin, Form
 	def _enfileirar_template(self, form):
 		"""Modo template: envia um template (marketing) para todos os selecionados.
 
-		Na Twilio o template e o Content SID; na API oficial da Meta e o nome do
-		template aprovado + idioma. O campo `content_sid` do formulario guarda os dois.
+		Na API oficial da Meta o template e o nome aprovado + idioma (o campo
+		`content_sid` do formulario guarda o nome).
 		"""
 		pessoas = list(form.cleaned_data['pessoas'])
 		content_sid = form.cleaned_data['content_sid'].strip()
@@ -837,39 +837,23 @@ class DisparoMensagemMassaView(LoginRequiredMixin, MensagensPermissaoMixin, Form
 				for chave, valor in base_vars.items()
 			}
 
-		def _variaveis_para(pessoa):
-			if not base_vars:
-				return ''
-			return json.dumps(_variaveis_dict(pessoa), ensure_ascii=False)
-
 		def _metadata_para(pessoa):
-			if usa_meta:
-				meta_template = {
-					'nome': content_sid,
-					'idioma': idioma,
-					'parametros': _variaveis_dict(pessoa),
-				}
-				if cabecalho:
-					meta_template['cabecalho'] = cabecalho
-				return {
-					'tipo_template': 'marketing_massa',
-					'meta_template': meta_template,
-				}
+			meta_template = {
+				'nome': content_sid,
+				'idioma': idioma,
+				'parametros': _variaveis_dict(pessoa),
+			}
+			if cabecalho:
+				meta_template['cabecalho'] = cabecalho
 			return {
 				'tipo_template': 'marketing_massa',
-				'twilio_template': {
-					'content_sid': content_sid,
-					'content_variables': _variaveis_para(pessoa),
-				},
+				'meta_template': meta_template,
 			}
 
 		def _mensagem_para(pessoa):
 			metadata = _metadata_para(pessoa)
 			marcador = f'[Template] {content_sid}'
-			conteudo = (
-				template_config.conteudo_template(metadata['meta_template'], marcador)
-				if usa_meta else marcador
-			)
+			conteudo = template_config.conteudo_template(metadata['meta_template'], marcador)
 			return MensagemContato(
 				pessoa=pessoa,
 				criado_por=self.request.user,
@@ -1735,7 +1719,6 @@ class EnviarTemplateContinuarView(LoginRequiredMixin, ConversasPessoasPermissaoM
 		tipo_template = TemplateWhatsapp.Tipo.CONTINUAR
 		usa_evolution = template_config.usando_evolution()
 		usa_meta = template_config.usando_meta()
-		template_sid = '' if usa_meta else template_config.continuar_sid()
 		if not template_config.continuar_configurado():
 			messages.error(request, template_config.mensagem_nao_configurado(tipo_template))
 			return redirect('pessoas-mensagens', pk=pessoa.pk)
@@ -1745,21 +1728,8 @@ class EnviarTemplateContinuarView(LoginRequiredMixin, ConversasPessoasPermissaoM
 			messages.error(request, bloqueio[1])
 			return redirect('pessoas-mensagens', pk=pessoa.pk)
 
-		try:
-			variaveis_base = json.loads(template_config.continuar_variables() or '{}')
-			if not isinstance(variaveis_base, dict):
-				variaveis_base = {}
-		except Exception:
-			variaveis_base = {}
-
 		nome = (pessoa.nome or '').strip() or 'amigo(a)'
-		content_variables = json.dumps({**variaveis_base, '1': nome}, ensure_ascii=False)
 		metadata_envio = {'tipo_template': tipo_template}
-		if template_sid:
-			metadata_envio['twilio_template'] = {
-				'content_sid': template_sid,
-				'content_variables': content_variables,
-			}
 		if usa_meta:
 			metadata_envio['meta_template'] = template_config.montar_meta_template(tipo_template, pessoa)
 		if usa_evolution:
@@ -1791,7 +1761,7 @@ class EnviarTemplateContinuarView(LoginRequiredMixin, ConversasPessoasPermissaoM
 
 
 class ConfiguracaoTemplatesView(LoginRequiredMixin, SuperAdminPermissaoMixin, FormView):
-	"""Tela (superusuario) para trocar templates Twilio e textos WhatsApp."""
+	"""Tela (superusuario) para ligar as mensagens aos templates da Meta e aos textos."""
 
 	template_name = 'configuracao_templates.html'
 	form_class = TemplatesWhatsappForm
@@ -1800,12 +1770,10 @@ class ConfiguracaoTemplatesView(LoginRequiredMixin, SuperAdminPermissaoMixin, Fo
 
 	def get_initial(self):
 		return {
-			'opt_in_sid': template_config.opt_in_sid(),
 			'opt_in_variables': template_config.opt_in_variables(),
 			'opt_in_texto_evolution': template_config.opt_in_texto_evolution(),
 			'opt_in_meta_nome': template_config.opt_in_meta_nome(),
 			'opt_in_meta_idioma': template_config.opt_in_meta_idioma(),
-			'continuar_sid': template_config.continuar_sid(),
 			'continuar_variables': template_config.continuar_variables(),
 			'continuar_texto_evolution': template_config.continuar_texto_evolution(),
 			'continuar_meta_nome': template_config.continuar_meta_nome(),
@@ -1846,13 +1814,9 @@ class ConfiguracaoTemplatesView(LoginRequiredMixin, SuperAdminPermissaoMixin, Fo
 
 	def get_context_data(self, **kwargs):
 		context = super().get_context_data(**kwargs)
-		context['twilio_habilitado'] = settings.TWILIO_ENABLED
 		context['usa_evolution'] = template_config.usando_evolution()
 		context['usa_meta'] = template_config.usando_meta()
-		context['usa_twilio'] = template_config.usando_twilio()
 		context['whatsapp_provider'] = template_config.provider()
-		context['env_opt_in_sid'] = (settings.TWILIO_TEMPLATE_OPT_IN_SID or '').strip()
-		context['env_continuar_sid'] = (settings.TWILIO_TEMPLATE_CONTINUAR_SID or '').strip()
 		context['env_opt_in_texto_evolution'] = (settings.EVOLUTION_TEXTO_OPTIN or '').strip()
 		context['env_continuar_texto_evolution'] = (settings.EVOLUTION_TEXTO_CONTINUAR or '').strip()
 		context['env_opt_in_meta_nome'] = (getattr(settings, 'META_TEMPLATE_OPT_IN_NOME', '') or '').strip()
@@ -1864,16 +1828,15 @@ class ConfiguracaoTemplatesView(LoginRequiredMixin, SuperAdminPermissaoMixin, Fo
 		abas = templates_tela.montar_abas(
 			context['form'],
 			usa_meta=context['usa_meta'],
-			usa_twilio=context['usa_twilio'],
 			usa_evolution=context['usa_evolution'],
 			configs=context['configs'],
 			env={
 				'opt_in': {
-					'nome': context['env_opt_in_meta_nome'], 'sid': context['env_opt_in_sid'],
+					'nome': context['env_opt_in_meta_nome'],
 					'texto': context['env_opt_in_texto_evolution'],
 				},
 				'continuar': {
-					'nome': context['env_continuar_meta_nome'], 'sid': context['env_continuar_sid'],
+					'nome': context['env_continuar_meta_nome'],
 					'texto': context['env_continuar_texto_evolution'],
 				},
 			},
@@ -1897,14 +1860,12 @@ class ConfiguracaoTemplatesView(LoginRequiredMixin, SuperAdminPermissaoMixin, Fo
 		dados = form.cleaned_data
 		valores = {
 			TemplateWhatsapp.Tipo.PRIMEIRO_CONTATO: {
-				'content_sid': dados['opt_in_sid'],
 				'content_variables': dados['opt_in_variables'],
 				'texto_evolution': dados['opt_in_texto_evolution'],
 				'meta_nome': dados['opt_in_meta_nome'],
 				'meta_idioma': dados['opt_in_meta_idioma'],
 			},
 			TemplateWhatsapp.Tipo.CONTINUAR: {
-				'content_sid': dados['continuar_sid'],
 				'content_variables': dados['continuar_variables'],
 				'texto_evolution': dados['continuar_texto_evolution'],
 				'meta_nome': dados['continuar_meta_nome'],
@@ -2048,172 +2009,6 @@ class MensagemContatoExcluirView(LoginRequiredMixin, ConversasPessoasPermissaoMi
 
 		messages.success(request, 'Mensagem excluida com sucesso.')
 		return redirect(next_url)
-
-
-@method_decorator(csrf_exempt, name='dispatch')
-class TwilioStatusWebhookView(View):
-	def post(self, request, *args, **kwargs):
-		message_sid = (request.POST.get('MessageSid') or '').strip()
-		message_status = (request.POST.get('MessageStatus') or '').strip().lower()
-		error_code = (request.POST.get('ErrorCode') or '').strip()
-		error_message = (request.POST.get('ErrorMessage') or '').strip()
-
-		if not message_sid:
-			return JsonResponse({'detail': 'MessageSid ausente.'}, status=400)
-
-		mensagem = MensagemContato.objects.filter(referencia_externa=message_sid).first()
-		if not mensagem:
-			return JsonResponse({'detail': 'Mensagem nao encontrada.'}, status=404)
-
-		callback_payload = {}
-		for key in request.POST:
-			values = request.POST.getlist(key)
-			callback_payload[key] = values[0] if len(values) == 1 else values
-
-		metadata = dict(mensagem.metadata_envio or {})
-		webhook_data = metadata.get('twilio_webhook', [])
-		if not isinstance(webhook_data, list):
-			webhook_data = [webhook_data]
-		webhook_data.append({'received_at': timezone.now().isoformat(), 'payload': callback_payload})
-		metadata['twilio_webhook'] = webhook_data
-		mensagem.metadata_envio = metadata
-
-		status_processando = {'queued', 'accepted', 'sending'}
-		status_enviada = {'sent'}
-		status_entregue = {'delivered'}
-		status_lida = {'read'}
-		status_falha = {'undelivered', 'failed', 'canceled'}
-
-		update_fields = ['metadata_envio', 'atualizado_em']
-
-		if message_status in status_processando:
-			mensagem.status_fila = MensagemContato.StatusFilaChoices.PROCESSANDO
-			update_fields.extend(['status_fila'])
-		elif message_status in status_enviada:
-			mensagem.status_fila = MensagemContato.StatusFilaChoices.ENVIADA
-			if not mensagem.enviada_em:
-				mensagem.enviada_em = timezone.now()
-			update_fields.extend(['status_fila', 'enviada_em'])
-		elif message_status in status_entregue:
-			mensagem.status_fila = MensagemContato.StatusFilaChoices.ENVIADA
-			if not mensagem.enviada_em:
-				mensagem.enviada_em = timezone.now()
-			if not mensagem.entregue_em:
-				mensagem.entregue_em = timezone.now()
-			update_fields.extend(['status_fila', 'enviada_em', 'entregue_em'])
-		elif message_status in status_lida:
-			mensagem.status_fila = MensagemContato.StatusFilaChoices.ENVIADA
-			if not mensagem.enviada_em:
-				mensagem.enviada_em = timezone.now()
-			if not mensagem.entregue_em:
-				mensagem.entregue_em = timezone.now()
-			mensagem.lida_em = timezone.now()
-			update_fields.extend(['status_fila', 'enviada_em', 'entregue_em', 'lida_em'])
-		elif message_status in status_falha:
-			mensagem.status_fila = MensagemContato.StatusFilaChoices.FALHA
-			mensagem.erro_ultimo_envio = ' | '.join([parte for parte in [error_code, error_message, message_status] if parte])
-			update_fields.extend(['status_fila', 'erro_ultimo_envio'])
-
-		mensagem.save(update_fields=list(dict.fromkeys(update_fields)))
-		return JsonResponse({'detail': 'Webhook processado.'}, status=200)
-
-
-@method_decorator(csrf_exempt, name='dispatch')
-class TwilioInboundWebhookView(View):
-	def post(self, request, *args, **kwargs):
-		from_number = (request.POST.get('From') or '').strip()
-		message_sid = (request.POST.get('MessageSid') or '').strip()
-		body = (request.POST.get('Body') or '').strip()
-
-		payload = {}
-		for key in request.POST:
-			values = request.POST.getlist(key)
-			payload[key] = values[0] if len(values) == 1 else values
-
-		if not from_number:
-			return JsonResponse({'detail': 'From ausente no webhook.'}, status=400)
-
-		pessoa = find_pessoa_by_phone(from_number)
-		agora = timezone.now()
-		if not pessoa:
-			pessoa = PrimeiroContato.objects.create(
-				nome=build_auto_nome_from_phone(from_number),
-				telefone_whatsapp=phone_for_cadastro(from_number),
-				primeira_vez=True,
-				como_conheceu=PrimeiroContato.ComoConheceuChoices.OUTRO,
-				o_que_busca=PrimeiroContato.OQueBuscaChoices.PARTICIPAR_DE_ALGO,
-				origem_cadastro=PrimeiroContato.OrigemCadastroChoices.AUTO_CADASTRO,
-				iniciou_interacao=True,
-				status=PrimeiroContato.StatusAcolhimento.PRIMEIRO_CONTATO,
-				observacoes='Pre-cadastro criado automaticamente via webhook do WhatsApp.',
-			)
-			InteracaoAcolhimento.objects.create(
-				pessoa=pessoa,
-				tipo=InteracaoAcolhimento.TipoInteracao.RESPOSTA_RECEBIDA,
-				descricao='Pessoa iniciou a interacao enviando mensagem no WhatsApp.',
-				data_interacao=agora.date(),
-			)
-		elif not pessoa.iniciou_interacao:
-			pessoa.iniciou_interacao = True
-			update_fields = ['iniciou_interacao', 'atualizado_em']
-			if pessoa.status in {
-				PrimeiroContato.StatusAcolhimento.PRIMEIRO_CONTATO,
-				PrimeiroContato.StatusAcolhimento.ROBO,
-			}:
-				pessoa.status = PrimeiroContato.StatusAcolhimento.EM_ACOMPANHAMENTO
-				update_fields.append('status')
-			pessoa.save(update_fields=update_fields)
-			InteracaoAcolhimento.objects.create(
-				pessoa=pessoa,
-				tipo=InteracaoAcolhimento.TipoInteracao.RESPOSTA_RECEBIDA,
-				descricao='Pessoa respondeu no WhatsApp e liberou o envio de mensagens.',
-				data_interacao=agora.date(),
-			)
-
-		conteudo = body or '(mensagem sem texto)'
-
-		MensagemContato.objects.create(
-			pessoa=pessoa,
-			canal=MensagemContato.CanalChoices.WHATSAPP,
-			direcao=MensagemContato.DirecaoChoices.ENTRADA,
-			status_fila=MensagemContato.StatusFilaChoices.ENVIADA,
-			conteudo=conteudo,
-			referencia_externa=message_sid,
-			enviada_em=agora,
-			entregue_em=agora,
-			visualizada_equipe_em=None,
-			metadata_resposta={'twilio': payload},
-		)
-
-		ultima_saida = (
-			MensagemContato.objects.filter(
-				pessoa=pessoa,
-				direcao=MensagemContato.DirecaoChoices.SAIDA,
-			)
-			.order_by('-enviada_em', '-enfileirada_em', '-id')
-			.first()
-		)
-
-		if ultima_saida:
-			ultima_saida.resposta_recebida_em = agora
-			ultima_saida.resposta_conteudo = conteudo
-			metadata_resposta = dict(ultima_saida.metadata_resposta or {})
-			webhook_data = metadata_resposta.get('twilio_webhook', [])
-			if not isinstance(webhook_data, list):
-				webhook_data = [webhook_data]
-			webhook_data.append({'received_at': agora.isoformat(), 'payload': payload})
-			metadata_resposta['twilio_webhook'] = webhook_data
-			ultima_saida.metadata_resposta = metadata_resposta
-			ultima_saida.save(
-				update_fields=[
-					'resposta_recebida_em',
-					'resposta_conteudo',
-					'metadata_resposta',
-					'atualizado_em',
-				]
-			)
-
-		return JsonResponse({'detail': 'Mensagem de entrada processada.'}, status=200)
 
 
 class PrimeiroContatoUpdateView(LoginRequiredMixin, UpdateView):

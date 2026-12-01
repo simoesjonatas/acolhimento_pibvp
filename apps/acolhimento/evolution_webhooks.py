@@ -1,6 +1,6 @@
 """Webhook do Evolution API (entrada de mensagens + status de entrega).
 
-Equivalente aos webhooks da Twilio (`TwilioInboundWebhookView` / `TwilioStatusWebhookView`),
+Equivalente aos webhooks da Meta (`meta_webhooks.py`),
 porem no formato de eventos do Evolution (JSON com campo `event`). Um unico endpoint
 recebe todos os eventos (WEBHOOK_BY_EVENTS=false).
 

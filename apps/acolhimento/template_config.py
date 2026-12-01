@@ -1,9 +1,8 @@
 """Resolve as mensagens padrao do WhatsApp.
 
 Usa o valor salvo no banco (editado pela tela de configuracao) e, se vazio,
-cai no valor do .env (settings). Na Twilio os templates usam SID/variaveis; na
-API oficial da Meta usam nome + idioma (e as mesmas variaveis); no Evolution os
-mesmos fluxos usam texto simples.
+cai no valor do .env (settings). Na API oficial da Meta os templates usam nome +
+idioma + variaveis; no Evolution os mesmos fluxos usam texto simples.
 """
 
 import json
@@ -16,33 +15,25 @@ from apps.acolhimento.models import TemplateWhatsapp
 # tipo -> settings usados como fallback do .env
 _FALLBACK = {
     TemplateWhatsapp.Tipo.PRIMEIRO_CONTATO: {
-        'sid': 'TWILIO_TEMPLATE_OPT_IN_SID',
-        'variables': 'TWILIO_TEMPLATE_OPT_IN_VARIABLES',
         'texto_evolution': 'EVOLUTION_TEXTO_OPTIN',
         'meta_nome': 'META_TEMPLATE_OPT_IN_NOME',
         'meta_idioma': 'META_TEMPLATE_OPT_IN_IDIOMA',
         'meta_variables': 'META_TEMPLATE_OPT_IN_VARIABLES',
     },
     TemplateWhatsapp.Tipo.CONTINUAR: {
-        'sid': 'TWILIO_TEMPLATE_CONTINUAR_SID',
-        'variables': 'TWILIO_TEMPLATE_CONTINUAR_VARIABLES',
         'texto_evolution': 'EVOLUTION_TEXTO_CONTINUAR',
         'meta_nome': 'META_TEMPLATE_CONTINUAR_NOME',
         'meta_idioma': 'META_TEMPLATE_CONTINUAR_IDIOMA',
         'meta_variables': 'META_TEMPLATE_CONTINUAR_VARIABLES',
     },
-    # Avisos do gabinete agendado: so Meta (template) e texto livre; sem Twilio.
+    # Avisos do gabinete agendado: so Meta (template) e texto livre.
     TemplateWhatsapp.Tipo.GABINETE_PESSOA: {
-        'sid': '',
-        'variables': '',
         'texto_evolution': '',
         'meta_nome': 'META_TEMPLATE_GABINETE_PESSOA_NOME',
         'meta_idioma': 'META_TEMPLATE_GABINETE_PESSOA_IDIOMA',
         'meta_variables': '',
     },
     TemplateWhatsapp.Tipo.GABINETE_PASTOR: {
-        'sid': '',
-        'variables': '',
         'texto_evolution': '',
         'meta_nome': 'META_TEMPLATE_GABINETE_PASTOR_NOME',
         'meta_idioma': 'META_TEMPLATE_GABINETE_PASTOR_IDIOMA',
@@ -50,8 +41,6 @@ _FALLBACK = {
     },
     # Aviso ao voluntario que recebeu uma pessoa pelo rodizio: so Meta e texto livre.
     TemplateWhatsapp.Tipo.RESPONSAVEL_ATRIBUIDO: {
-        'sid': '',
-        'variables': '',
         'texto_evolution': '',
         'meta_nome': 'META_TEMPLATE_RESPONSAVEL_NOME',
         'meta_idioma': 'META_TEMPLATE_RESPONSAVEL_IDIOMA',
@@ -59,8 +48,6 @@ _FALLBACK = {
     },
     # Link de questionario fora da janela de 24h: so Meta (template) e texto livre.
     TemplateWhatsapp.Tipo.CONVITE_QUESTIONARIO: {
-        'sid': '',
-        'variables': '',
         'texto_evolution': '',
         'meta_nome': 'META_TEMPLATE_CONVITE_QUESTIONARIO_NOME',
         'meta_idioma': 'META_TEMPLATE_CONVITE_QUESTIONARIO_IDIOMA',
@@ -69,7 +56,6 @@ _FALLBACK = {
 }
 
 PROVIDER_META = 'meta'
-PROVIDER_TWILIO = 'twilio'
 PROVIDER_EVOLUTION = 'evolution'
 
 
@@ -78,7 +64,9 @@ def _config(tipo):
 
 
 def provider() -> str:
-    return (getattr(settings, 'WHATSAPP_PROVIDER', 'twilio') or 'twilio').strip().lower()
+    """'evolution' ou 'meta' (padrao; qualquer outro valor cai na Meta)."""
+    valor = (getattr(settings, 'WHATSAPP_PROVIDER', '') or '').strip().lower()
+    return PROVIDER_EVOLUTION if valor == PROVIDER_EVOLUTION else PROVIDER_META
 
 
 def usando_evolution() -> bool:
@@ -87,18 +75,6 @@ def usando_evolution() -> bool:
 
 def usando_meta() -> bool:
     return provider() == PROVIDER_META
-
-
-def usando_twilio() -> bool:
-    return provider() not in (PROVIDER_EVOLUTION, PROVIDER_META)
-
-
-def sid_para(tipo) -> str:
-    """SID efetivo do template (banco tem prioridade; senao, o do .env)."""
-    config = _config(tipo)
-    if config and (config.content_sid or '').strip():
-        return config.content_sid.strip()
-    return (getattr(settings, _FALLBACK[tipo]['sid'], '') or '').strip()
 
 
 def _json_objeto_valido(valor: str) -> bool:
@@ -120,8 +96,7 @@ def variables_para(tipo) -> str:
     config = _config(tipo)
     if config and (config.content_variables or '').strip():
         return config.content_variables
-    chave_env = 'meta_variables' if usando_meta() else 'variables'
-    do_env = getattr(settings, _FALLBACK[tipo][chave_env], '') or '{}'
+    do_env = getattr(settings, _FALLBACK[tipo]['meta_variables'], '') or '{}'
     return do_env if _json_objeto_valido(do_env) else '{}'
 
 
@@ -166,7 +141,7 @@ def meta_idioma_para(tipo) -> str:
 def parametros_meta_para(tipo, pessoa) -> dict:
     """Variaveis do template ja resolvidas para a pessoa.
 
-    Mesma convencao da Twilio: a variavel "1" recebe o nome da pessoa e `{nome}`
+    Convencao: a variavel "1" recebe o nome da pessoa e `{nome}`
     dentro de qualquer valor e substituido pelo nome.
     """
     nome = (getattr(pessoa, 'nome', '') or '').strip() or 'amigo(a)'
@@ -192,9 +167,7 @@ def configurado_para(tipo) -> bool:
     """True quando o provider ativo tem a configuracao minima para enviar."""
     if usando_evolution():
         return bool(texto_evolution_para(tipo))
-    if usando_meta():
-        return bool(meta_nome_para(tipo))
-    return bool(sid_para(tipo))
+    return bool(meta_nome_para(tipo))
 
 
 def mensagem_nao_configurado(tipo) -> str:
@@ -209,23 +182,15 @@ def mensagem_nao_configurado(tipo) -> str:
             'Mensagem de boas-vindas do WhatsApp nao configurada. '
             'Defina o texto na tela de configuracao de templates.'
         )
-    if usando_meta():
-        if tipo == TemplateWhatsapp.Tipo.CONTINUAR:
-            return (
-                'Template de continuacao nao configurado. '
-                'Defina o nome do template aprovado na Meta na tela de configuracao de templates.'
-            )
+    if tipo == TemplateWhatsapp.Tipo.CONTINUAR:
         return (
-            'Template de primeiro contato nao configurado. '
+            'Template de continuacao nao configurado. '
             'Defina o nome do template aprovado na Meta na tela de configuracao de templates.'
         )
-    if tipo == TemplateWhatsapp.Tipo.CONTINUAR:
-        return 'Template de continuacao nao configurado. Defina o SID na tela de configuracao de templates.'
-    return 'Template SID nao configurado. Defina o SID na tela de configuracao de templates.'
-
-
-def opt_in_sid() -> str:
-    return sid_para(TemplateWhatsapp.Tipo.PRIMEIRO_CONTATO)
+    return (
+        'Template de primeiro contato nao configurado. '
+        'Defina o nome do template aprovado na Meta na tela de configuracao de templates.'
+    )
 
 
 def opt_in_variables() -> str:
@@ -246,10 +211,6 @@ def opt_in_meta_idioma() -> str:
 
 def opt_in_configurado() -> bool:
     return configurado_para(TemplateWhatsapp.Tipo.PRIMEIRO_CONTATO)
-
-
-def continuar_sid() -> str:
-    return sid_para(TemplateWhatsapp.Tipo.CONTINUAR)
 
 
 def continuar_variables() -> str:

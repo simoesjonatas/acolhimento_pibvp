@@ -10,7 +10,6 @@ Quem recebe vira Visitante (status ROBO), como no disparo manual.
 """
 from __future__ import annotations
 
-import json
 import logging
 from datetime import timedelta
 
@@ -44,26 +43,19 @@ def automatico_ligado() -> bool:
     return ConfiguracaoProcessamentoFila.objects.filter(pk=1, boas_vindas_auto=True).exists()
 
 
-def _mensagem(pessoa, usuario, *, template_sid, template_vars_base, texto_evolution_base) -> MensagemContato:
+def _mensagem(pessoa, usuario, *, texto_evolution_base) -> MensagemContato:
     usa_meta = template_config.usando_meta()
     usa_evolution = template_config.usando_evolution()
     nome = (pessoa.nome or '').strip() or 'amigo(a)'
     metadata_envio = {'tipo_template': TIPO}
-    if template_sid:
-        metadata_envio['twilio_template'] = {
-            'content_sid': template_sid,
-            'content_variables': json.dumps({**template_vars_base, '1': nome}, ensure_ascii=False),
-        }
     if usa_meta:
         metadata_envio['meta_template'] = template_config.montar_meta_template(TIPO, pessoa)
     if usa_evolution:
         conteudo = texto_evolution_base.replace('{nome}', nome)
         metadata_envio['evolution_texto'] = conteudo
-    elif usa_meta:
+    else:
         # Grava o texto que a pessoa vai ler (com o nome dela), nao so o nome do template.
         conteudo = template_config.conteudo_template(metadata_envio['meta_template'], 'Template opt-in enfileirado')
-    else:
-        conteudo = 'Template opt-in enfileirado'
     return MensagemContato(
         pessoa=pessoa,
         criado_por=usuario,
@@ -84,20 +76,11 @@ def enfileirar(pessoas, usuario=None) -> list[MensagemContato]:
     pessoas = list(pessoas)
     if not pessoas:
         return []
-    template_sid = '' if template_config.usando_meta() else template_config.opt_in_sid()
-    try:
-        template_vars_base = json.loads(template_config.opt_in_variables() or '{}')
-        if not isinstance(template_vars_base, dict):
-            template_vars_base = {}
-    except Exception:
-        template_vars_base = {}
     texto_evolution_base = template_config.opt_in_texto_evolution() if template_config.usando_evolution() else ''
 
     mensagens = [
         _mensagem(
             pessoa, usuario,
-            template_sid=template_sid,
-            template_vars_base=template_vars_base,
             texto_evolution_base=texto_evolution_base,
         )
         for pessoa in pessoas

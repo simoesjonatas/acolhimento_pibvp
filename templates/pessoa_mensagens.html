@@ -96,7 +96,7 @@
             <div class="janela-aviso">
                 <div class="janela-aviso-texto">
                     <strong>Janela de 24h fechada.</strong>
-                    {# Trava de opt-in/janela so na API oficial (Meta/Twilio) — ver apps/acolhimento/whatsapp_rules.py. #}
+                    {# Trava de opt-in/janela so na API oficial da Meta — ver apps/acolhimento/whatsapp_rules.py. #}
                     {% if travas_janela_ativas %}
                     A pessoa nao responde ha mais de 24h — mensagens livres serao bloqueadas{% if usa_meta %} (a Meta recusa texto livre fora da janela, erro 131047){% else %} (evita o erro 63016){% endif %}.
                     {% else %}
@@ -123,7 +123,7 @@
                     </div>
                     {% endif %}
 				{% else %}
-				<small class="table-muted-text">{% if usa_evolution %}Configure a mensagem de continuacao na tela de mensagens do WhatsApp.{% elif usa_meta %}Configure o nome do template de continuacao (Meta) na tela de mensagens do WhatsApp.{% else %}Configure TWILIO_TEMPLATE_CONTINUAR_SID para habilitar o envio.{% endif %}</small>
+				<small class="table-muted-text">{% if usa_evolution %}Configure a mensagem de continuacao na tela de mensagens do WhatsApp.{% else %}Configure o nome do template de continuacao (Meta) na tela de mensagens do WhatsApp.{% endif %}</small>
 				{% endif %}
             </div>
             {% endif %}
