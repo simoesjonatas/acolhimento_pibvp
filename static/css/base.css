@@ -367,6 +367,16 @@ body::before {
     order: 1;
 }
 
+/* Menu numa linha so (acima de 1280px): nome comprido nao pode empurrar o menu.
+   Corta com reticencias; o nome inteiro fica no title. */
+@media (min-width: 1281px) {
+    .header-right .profile-chip {
+        max-width: 120px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
 .header-right .logout-form {
     order: 3;
 }
